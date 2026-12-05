@@ -337,7 +337,7 @@ mod tests {
             shim_dirs: vec![],
             shimmed_names: vec![],
         };
-        let mut dir = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("shim.port"), "45555\n").unwrap();
         let mut cfg = cfg;
         cfg.ports_dir = Some(dir.path().to_path_buf());
