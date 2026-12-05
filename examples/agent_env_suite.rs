@@ -537,8 +537,13 @@ pub fn trial(fixture: &Path, node_root: &Path, cache: bool) {
     let blocked_code = blocked.status.code().unwrap();
     let log_text = fs::read_to_string(&log_path).unwrap();
     let last: Value = serde_json::from_str(log_text.lines().last().unwrap()).unwrap();
+    let unobserved_line = if cfg!(target_os = "macos") {
+        "          ⚠ 未観測 / unobserved: direct=not_observed\n"
+    } else {
+        ""
+    };
     let golden = format!(
-        "{}  curl -fsS https://fixture.local  exit {blocked_code}\n          ✗ fixture.local:443  ×1  0 B  non_public_destination\n",
+        "{}  curl -fsS https://fixture.local  exit {blocked_code}\n{unobserved_line}          ✗ fixture.local:443  ×1  0 B  non_public_destination\n",
         last["clock"].as_str().unwrap()
     );
     let blocked_log = String::from_utf8(
