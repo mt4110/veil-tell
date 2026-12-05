@@ -1,3 +1,4 @@
 /target/
 /.veil-tell/pending.json
 /.veil-tell/logs/
+/.private_docs/

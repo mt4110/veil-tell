@@ -231,7 +231,10 @@ fn incomplete_capture_with_blocked_destination() {
     assert!(!res.should_comment);
     assert!(res.has_findings);
     assert!(res.markdown.contains("blocked.example.test:443"));
-    assert!(res.markdown.contains("run_status.reason=incomplete_capture"));
+    assert!(
+        res.markdown
+            .contains("run_status.reason=incomplete_capture")
+    );
 }
 
 #[test]
@@ -291,9 +294,7 @@ fn yaml_action_and_template_contracts() {
     }
     let prereq_step = job_steps
         .iter()
-        .find(|s| {
-            s.get("name").and_then(Value::as_str) == Some("Check isolation prerequisites")
-        })
+        .find(|s| s.get("name").and_then(Value::as_str) == Some("Check isolation prerequisites"))
         .unwrap();
     assert!(
         prereq_step["run"]
@@ -396,4 +397,22 @@ fn compat_v060_fixtures_contract() {
             assert_eq!(rows[1]["agent"]["name"], "codex");
         }
     }
+}
+
+#[test]
+fn unobserved_coverage_and_fallback_surface_in_summary_markdown() {
+    let mut report = base_report();
+    report["backend"] = json!("proxy");
+    report["backend_fallback"] = json!("proxy");
+    report["coverage"]["direct_attempt_destinations"] = json!("not_observed");
+    report["coverage"]["dns_attempts"] = json!("not_observed");
+    let res = analyze_report(&report, &SummaryMetadata::default());
+    assert!(!res.has_findings);
+    assert!(!res.should_comment);
+    assert!(res.markdown.contains("backend=proxy(fallback)"));
+    assert!(
+        res.markdown
+            .contains("direct_attempt_destinations=not_observed")
+    );
+    assert!(res.markdown.contains("dns_attempts=not_observed"));
 }

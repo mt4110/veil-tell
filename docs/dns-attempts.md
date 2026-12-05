@@ -25,3 +25,7 @@ Ubuntu 26.04.1 の標準 bubblewrap 0.11.1 で、作成直後の network namespa
 macOS 27.2 で、隔離した curl は exit 6、プロキシを無効にした Python urllib は名前解決エラーになった。JSON にはどちらもホスト名が出なかった。sudo なしの `log stream` には Python に対する `mDNSResponder` ソケットの拒否や、別の Mach サービスの拒否、重複を要約した行が出た。問い合わせ名は得られず、ログ件数を通信試行件数として扱える根拠も得られなかった。
 
 Python の `sitecustomize` は当該ランタイムの起動条件に依存する。Go の `GODEBUG=netdns` はリゾルバの選択・診断を変えるための指定で、共通の観測受付にはならない。curl の `--resolve` は静的に与えた名前を使う機能。これらを共通の遮断・記録機構には採用せず、JSON は観測した範囲を示す。
+
+## CONNECT ホスト名の解決前検査
+
+`observe` / `agent` モードでは、未知ホスト名を解決（または上流プロキシへ中継）する直前に、長大ラベル・hex/base32 等の高エントロピーラベル・同一親ドメイン配下のサブドメイン急増を検査し、該当した場合は `suspicious_name` を記録する。`--no-resolve-suspicious` を指定すると解決前に `403 Forbidden` を返して DNS への流出を防ぐ（`restrict` / `ci` では許可リスト外の未知ドメインをそもそも解決しない）。

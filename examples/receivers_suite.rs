@@ -602,17 +602,8 @@ fn run_suite(cli: &Path, fixture: &Path, node_root: Option<&Path>) {
         emit_policy_test(&cli, &fixture, &receiver, &project, &evidence, &env_map);
 
         let direct_err = direct_error_name();
-        let cases: Vec<(
-            &str,
-            &Path,
-            &str,
-            &str,
-            bool,
-            i32,
-            u16,
-            &str,
-            Vec<&[u8]>,
-        )> = vec![
+        type ProbeCase<'a> = (&'a str, &'a Path, &'a str, &'a str, bool, i32, u16, &'a str, Vec<&'a [u8]>);
+        let cases: Vec<ProbeCase<'_>> = vec![
             (
                 "proxy-control",
                 &fixture,

@@ -1,5 +1,5 @@
 use crate::{Result, cli::Mode, error, report::Destination};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::net::IpAddr;
@@ -14,6 +14,14 @@ enum Action {
     Deny,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Direction {
+    Download,
+    Upload,
+    Bidirectional,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Rule {
@@ -21,6 +29,8 @@ struct Rule {
     host: String,
     port: u16,
     max_sent_bytes: Option<u64>,
+    #[serde(default)]
+    direction: Option<Direction>,
 }
 
 #[derive(Deserialize)]
@@ -36,6 +46,7 @@ struct PolicyFile {
 pub struct Policy {
     rules: BTreeMap<String, Action>,
     limits: BTreeMap<String, u64>,
+    directions: BTreeMap<String, Direction>,
 }
 
 impl Policy {
@@ -66,7 +77,13 @@ impl Policy {
                 if !matches!(rule.action, Action::Allow) {
                     return Err(error("max_sent_bytes requires an allow rule"));
                 }
-                policy.limits.insert(host, limit);
+                policy.limits.insert(host.clone(), limit);
+            }
+            if let Some(direction) = rule.direction {
+                if !matches!(rule.action, Action::Allow) {
+                    return Err(error("direction requires an allow rule"));
+                }
+                policy.directions.insert(host, direction);
             }
         }
         Ok(policy)
@@ -81,11 +98,16 @@ impl Policy {
         let mut policy = self.clone();
         policy.rules.insert(host.to_owned(), Action::Deny);
         policy.limits.remove(host);
+        policy.directions.remove(host);
         Ok(policy)
     }
 
     pub fn limits(&self) -> &BTreeMap<String, u64> {
         &self.limits
+    }
+
+    pub fn directions(&self) -> &BTreeMap<String, Direction> {
+        &self.directions
     }
 
     pub fn decision(&self, mode: Mode, host: &str) -> (bool, &'static str) {
@@ -190,5 +212,44 @@ port = 443
         ] {
             assert!(normalize_host(host).is_none(), "{host}");
         }
+    }
+
+    #[test]
+    fn policy_parses_direction_and_rejects_on_deny() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(
+            file.path(),
+            r#"
+version = 1
+profile = "test"
+[[rule]]
+action = "allow"
+host = "registry.npmjs.org"
+port = 443
+direction = "download"
+"#,
+        )
+        .unwrap();
+        let policy = Policy::read(file.path()).unwrap();
+        assert_eq!(
+            policy.directions().get("registry.npmjs.org"),
+            Some(&Direction::Download)
+        );
+
+        let deny_dir = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(
+            deny_dir.path(),
+            r#"
+version = 1
+profile = "test"
+[[rule]]
+action = "deny"
+host = "evil.test"
+port = 443
+direction = "download"
+"#,
+        )
+        .unwrap();
+        assert!(Policy::read(deny_dir.path()).is_err());
     }
 }

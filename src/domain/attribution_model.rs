@@ -37,6 +37,9 @@ pub struct Options {
     pub shorthand: bool,
     pub shim: bool,
     pub save_baseline: bool,
+    pub strict_coverage: bool,
+    pub no_resolve_suspicious: bool,
+    pub deny_sni_mismatch: bool,
     pub comparison: crate::domain::baseline::Options,
 }
 

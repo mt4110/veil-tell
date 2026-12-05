@@ -71,6 +71,7 @@ pub(crate) async fn run(mut options: Options, fixture: Option<FixtureResolver>) 
     }
     // With the system Linux launcher the real sandbox can attest startup itself.
     // Keep the independent preflight for other backends and custom launchers.
+    let mut fallback_used = false;
     let check_on_failure =
         cfg!(target_os = "linux") && shorthand && std::env::var_os("VEIL_TELL_BWRAP").is_none();
     if check_on_failure {
@@ -78,8 +79,15 @@ pub(crate) async fn run(mut options: Options, fixture: Option<FixtureResolver>) 
     } else if shorthand {
         match isolation::probe(&cwd).await {
             Ok(()) => options.backend = Backend::Isolated,
-            Err(reason) => select_proxy_fallback(&mut options, &reason.to_string())?,
+            Err(reason) => {
+                select_proxy_fallback(&mut options, &reason.to_string(), &mut fallback_used)?
+            }
         }
+    }
+    if options.strict_coverage && options.backend == Backend::Proxy {
+        return Err(error(
+            "strict coverage requires --backend isolated / --strict-coverage には隔離が必要です",
+        ));
     }
     let policy = options
         .policy
@@ -117,6 +125,7 @@ pub(crate) async fn run(mut options: Options, fixture: Option<FixtureResolver>) 
             &mut signals,
             execution,
             Some(&mut can_retry),
+            fallback_used,
         )
         .await;
         if result.is_ok() || !can_retry {
@@ -126,17 +135,35 @@ pub(crate) async fn run(mut options: Options, fixture: Option<FixtureResolver>) 
         // same independent capability check used by the other launchers can do so.
         match isolation::probe(&cwd).await {
             Ok(()) => return result,
-            Err(reason) => select_proxy_fallback(&mut options, &reason.to_string())?,
+            Err(reason) => {
+                select_proxy_fallback(&mut options, &reason.to_string(), &mut fallback_used)?
+            }
         }
     }
-    run_command(&options, fixture, policy, &mut signals, execution, None).await
+    run_command(
+        &options,
+        fixture,
+        policy,
+        &mut signals,
+        execution,
+        None,
+        fallback_used,
+    )
+    .await
 }
 
-fn select_proxy_fallback(options: &mut Options, reason: &str) -> Result<()> {
-    if shorthand_ci(options) {
-        return Err(error(format!(
-            "CI requires isolation / CI には隔離が必要です: {reason}"
-        )));
+fn select_proxy_fallback(
+    options: &mut Options,
+    reason: &str,
+    fallback_used: &mut bool,
+) -> Result<()> {
+    if shorthand_ci(options) || options.strict_coverage {
+        let msg = if shorthand_ci(options) {
+            format!("CI requires isolation: {reason}")
+        } else {
+            format!("isolation required (--strict-coverage) / 隔離が必要です: {reason}")
+        };
+        return Err(error(msg));
     }
     let setup = if cfg!(target_os = "linux") {
         "sudo apt-get install bubblewrap (Ubuntu; requires unprivileged namespaces)"
@@ -147,6 +174,7 @@ fn select_proxy_fallback(options: &mut Options, reason: &str) -> Result<()> {
         "veil-tell: isolation unavailable ({reason}); observing via proxy. Direct connections are not visible / 直接通信は見えていません。隔離を使うには: {setup}"
     );
     options.backend = Backend::Proxy;
+    *fallback_used = true;
     Ok(())
 }
 
@@ -187,6 +215,7 @@ async fn run_command(
     signals: &mut RunSignals,
     execution: Execution<'_>,
     mut can_retry: Option<&mut bool>,
+    fallback_used: bool,
 ) -> Result<Report> {
     let Execution {
         cwd,
@@ -298,25 +327,12 @@ async fn run_command(
     let attribute_cargo = !options.no_attribute
         && executable.is_some_and(|name| name == "cargo")
         && std::env::var_os("RUSTC_WRAPPER").is_none();
-    let mut limits = comparison
+    let limits = comparison
         .as_ref()
         .map(|session| session.volume_limits(options.backend))
         .unwrap_or_default();
-    for (host, sent_bytes) in policy.limits() {
-        limits.insert(
-            host.clone(),
-            volume::Sample {
-                sent_bytes: *sent_bytes,
-                connections: u64::MAX,
-                max_connection_bytes: *sent_bytes,
-            },
-        );
-    }
     let enforce = options.mode == Mode::Restrict || options.comparison.ci;
-    let budgets = limits
-        .into_iter()
-        .map(|(host, limit)| (host, volume::Budget::new(limit, enforce)))
-        .collect();
+    let budgets = volume::build_budgets(limits, &policy, enforce);
     let proxy = Arc::new(proxy::Proxy {
         mode: options.mode,
         shared_read_idle: None,
@@ -342,7 +358,11 @@ async fn run_command(
         dns_attempts: (options.backend == Backend::Isolated).then(Default::default),
         incomplete: AtomicBool::new(false),
         allow_fake_ip: std::env::var_os("VEIL_TELL_ALLOW_FAKE_IP").is_some_and(|s| s == "1"),
-        upstream: upstream::Upstream::from_env()?,
+        no_resolve_suspicious: options.no_resolve_suspicious || options.comparison.ci,
+        deny_sni_mismatch: options.deny_sni_mismatch
+            || options.mode == Mode::Restrict
+            || options.comparison.ci,
+        hostname_guard: Default::default(), upstream: upstream::Upstream::from_env()?,
         interfaces: proxy::host_interfaces()?,
         fixture,
     });
@@ -379,6 +399,7 @@ async fn run_command(
             project_home: project_home.as_deref(),
             pnpm_runtime: pnpm_runtime.as_ref(),
             cargo_runtime: cargo_runtime.as_ref(),
+            ..Default::default()
         },
     )
     .await?;
@@ -524,6 +545,9 @@ async fn run_command(
     let dns = attempted.as_deref().unwrap_or_default();
     let volume_anomalies = volume::anomalies(&destinations, &proxy.budgets);
     let volume_blocked = volume_anomalies.iter().any(|item| item.blocked);
+    let sni_blocked = destinations
+        .iter()
+        .any(|d| d.reason == "sni_mismatch" && d.decision == "deny");
     let unknown = destinations
         .iter()
         .any(|destination| destination.reason == "unknown_destination");
@@ -535,6 +559,8 @@ async fn run_command(
         (UNKNOWN_DESTINATION, "unknown_destination")
     } else if volume_blocked {
         (volume::LIMIT_EXCEEDED, "volume_limit_exceeded")
+    } else if sni_blocked {
+        (volume::LIMIT_EXCEEDED, "sni_mismatch")
     } else {
         let code = status.map(isolation::shell_exit).unwrap_or(SETUP_FAILURE);
         (
@@ -713,6 +739,7 @@ async fn run_command(
     let result = Report {
         schema_version: 1,
         backend: options.backend,
+        backend_fallback: fallback_used.then_some("proxy"),
         mode: options.mode,
         isolation,
         coverage: Coverage {
@@ -738,6 +765,7 @@ async fn run_command(
             },
         },
         direct_attempts: direct.map(|(_, rows)| rows),
+        sampled_observations: None,
         child_status: status.map(Into::into),
         run_status: RunStatus { exit_code, reason },
         destinations,

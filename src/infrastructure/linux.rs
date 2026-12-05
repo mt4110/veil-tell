@@ -87,6 +87,7 @@ pub async fn prepare(
         .tempdir_in("/tmp")?;
     let child_home = temporary.path().join("home");
     std::fs::create_dir(&child_home)?;
+    super::copy_home_entries(config.extra_home_copies, &child_home)?;
     let socket = temporary.path().join("proxy.sock");
     let listener = UnixListener::bind(&socket)?;
     let capture_path = temporary.path().join("capture.sock");
@@ -115,6 +116,37 @@ pub async fn prepare(
         .arg("--bind")
         .arg(&child_home)
         .arg("/tmp/veil-tell-home");
+    for (src, rel) in config.extra_ro_binds {
+        if src.exists() {
+            launch
+                .arg("--ro-bind")
+                .arg(src)
+                .arg(Path::new("/tmp/veil-tell-home").join(rel));
+        }
+    }
+    if !config.passthrough_env.is_empty() {
+        let mut names = Vec::with_capacity(config.passthrough_env.len());
+        for (k, v) in config.passthrough_env {
+            launch.arg("--setenv").arg(k).arg(v);
+            names.push(k.as_str());
+        }
+        launch.args(["--setenv", "VEIL_TELL_RELAY_PASSTHROUGH", &names.join(",")]);
+    }
+    if let Some(shim_dir) = config.shim_dir {
+        let relay_shims = temporary.path().join("shims");
+        std::fs::create_dir_all(&relay_shims)?;
+        if let Ok(entries) = std::fs::read_dir(shim_dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let _ = std::os::unix::fs::symlink(RELAY_PROGRAM, relay_shims.join(name));
+            }
+        }
+        launch
+            .arg("--ro-bind")
+            .arg(&relay_shims)
+            .arg("/veil-tell-shims")
+            .args(["--setenv", "VEIL_TELL_RELAY_SHIMS", "/veil-tell-shims"]);
+    }
     if config.confirm_exec {
         launch.args(["--setenv", "VEIL_TELL_CONFIRM_EXEC", "1"]);
     }
@@ -232,8 +264,22 @@ pub async fn prepare(
             .arg(&toolchain.bind_root)
             .arg(&toolchain.bind_root);
     }
-    supervise_stdio(&mut launch);
-    let file_stdin = stdin::FileInput::prepare(&mut launch, config.stdin, temporary.path())?;
+    let file_stdin = if config.interactive_tty {
+        if let Some(slave) = config.pty_slave {
+            crate::infrastructure::pty_bridge::attach_pty_slave(&mut launch, slave)?;
+            launch.args(["--setenv", "VEIL_TELL_RELAY_TTY", "1"]);
+        } else {
+            launch
+                .stdin(std::process::Stdio::inherit())
+                .stdout(std::process::Stdio::inherit())
+                .stderr(std::process::Stdio::inherit());
+        }
+        launch.kill_on_drop(true);
+        None
+    } else {
+        supervise_stdio(&mut launch);
+        stdin::FileInput::prepare(&mut launch, config.stdin, temporary.path())?
+    };
     launch
         .arg("--ro-bind")
         .arg(capture_path)
@@ -246,6 +292,7 @@ pub async fn prepare(
         .arg(RELAY_PROGRAM)
         .arg("--chdir")
         .arg(cwd)
+        .args(["--setenv", "VEIL_TELL_ISOLATED", "1"])
         .args(["--", RELAY_PROGRAM, "__veil_tell_linux_relay", secret])
         .args(command);
     Ok(Launch {
@@ -272,6 +319,21 @@ pub async fn inside(secret: &str, args: &[OsString]) -> Result<u8> {
         .map(PathBuf::from)
         .unwrap_or_else(|| "/tmp/veil-tell-home".into());
     restricted_env(&mut command, &home);
+    if std::env::var_os("VEIL_TELL_ISOLATED").is_some_and(|v| v == "1") {
+        command.env("VEIL_TELL_ISOLATED", "1");
+    }
+    if let Some(names) = std::env::var_os("VEIL_TELL_RELAY_PASSTHROUGH")
+        && let Some(names_str) = names.to_str()
+    {
+        for key in names_str.split(',').filter(|s| !s.is_empty()) {
+            if let Some(val) = std::env::var_os(key) {
+                command.env(key, val);
+            }
+        }
+    }
+    if let Some(shims) = std::env::var_os("VEIL_TELL_RELAY_SHIMS") {
+        command.env("PATH", super::prepended_path(Path::new(&shims)));
+    }
     if std::env::var_os("VEIL_TELL_RELAY_COREPACK").is_some() {
         let cache = std::env::var_os("VEIL_TELL_RELAY_COREPACK_CACHE");
         crate::pnpm::configure_corepack(&mut command, cache.as_deref().map(Path::new));
@@ -306,7 +368,15 @@ pub async fn inside(secret: &str, args: &[OsString]) -> Result<u8> {
             &std::env::current_dir()?,
         );
     }
-    stdin::attach(&mut command)?;
+    let relay_tty = std::env::var_os("VEIL_TELL_RELAY_TTY").is_some();
+    if relay_tty {
+        command
+            .stdin(std::process::Stdio::inherit())
+            .stdout(std::process::Stdio::inherit())
+            .stderr(std::process::Stdio::inherit());
+    } else {
+        stdin::attach(&mut command)?;
+    }
     let filter = filter();
     let feedback = std::os::unix::net::UnixDatagram::unbound()?;
     feedback.connect(CAPTURE_SOCKET)?;
@@ -315,6 +385,9 @@ pub async fn inside(secret: &str, args: &[OsString]) -> Result<u8> {
     // Only async-signal-safe kernel calls are made between fork and exec.
     unsafe {
         command.pre_exec(move || {
+            if relay_tty {
+                crate::infrastructure::pty_bridge::make_controlling_tty()?;
+            }
             apply_filter(&filter)?;
             if let Some(fd) = confirm_fd
                 && libc::write(fd, (&EXEC_MARKER as *const u8).cast(), 1) != 1

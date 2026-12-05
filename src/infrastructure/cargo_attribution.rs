@@ -471,7 +471,7 @@ mod tests {
         let brew_wrappers = root.join("brew/opt/rustup/wrappers");
         fs::create_dir(&brew_wrappers).unwrap();
         fs::copy(&rustup, brew_wrappers.join("rustup")).unwrap();
-        fs::copy(&plain_bin.join("cargo"), brew_wrappers.join("cargo")).unwrap();
+        fs::copy(plain_bin.join("cargo"), brew_wrappers.join("cargo")).unwrap();
         let installations = [RustupInstallation::HomebrewBin(brew_wrappers.clone())];
         assert_eq!(
             Toolchain::resolve_with_path(

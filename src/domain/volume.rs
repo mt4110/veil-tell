@@ -1,6 +1,8 @@
+use crate::policy::{Direction, Policy};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::io;
+use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 use tokio::sync::Mutex;
 use tokio::time::timeout;
@@ -8,6 +10,7 @@ use tokio::time::timeout;
 // Comparing a completed observation against an explicit baseline is a change check.
 pub const OBSERVED_ANOMALY: u8 = 21;
 pub const LIMIT_EXCEEDED: u8 = 22;
+pub const DOWNLOAD_DIRECTION_FLOOR_BYTES: u64 = 64 * 1024;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -46,22 +49,57 @@ pub struct Anomaly {
     pub observed: Sample,
     pub limits: Sample,
     pub blocked: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub direction_anomaly: bool,
     pub attribution: crate::domain::attribution_model::Sources,
 }
 
 pub struct Budget {
     pub limit: Sample,
     pub enforce: bool,
+    pub direction: Option<Direction>,
     used: Mutex<Sample>,
+    received_bytes: AtomicU64,
 }
 
 impl Budget {
     pub fn new(limit: Sample, enforce: bool) -> Self {
+        Self::with_direction(limit, enforce, None)
+    }
+
+    pub fn with_direction(limit: Sample, enforce: bool, direction: Option<Direction>) -> Self {
         Self {
             limit,
             enforce,
+            direction,
             used: Mutex::default(),
+            received_bytes: AtomicU64::new(0),
         }
+    }
+
+    pub fn record_received(&self, bytes: u64) {
+        if bytes > 0 {
+            self.received_bytes.fetch_add(bytes, Ordering::Relaxed);
+        }
+    }
+
+    fn direction_limit(&self) -> u64 {
+        if self.direction == Some(Direction::Download) {
+            let received = self.received_bytes.load(Ordering::Relaxed);
+            DOWNLOAD_DIRECTION_FLOOR_BYTES.max(received / 5)
+        } else {
+            u64::MAX
+        }
+    }
+
+    pub fn is_direction_anomalous(
+        sent_bytes: u64,
+        received_bytes: u64,
+        direction: Option<Direction>,
+    ) -> bool {
+        direction == Some(Direction::Download)
+            && sent_bytes >= DOWNLOAD_DIRECTION_FLOOR_BYTES
+            && sent_bytes > received_bytes / 5
     }
 
     pub async fn connect(&self) -> bool {
@@ -81,9 +119,8 @@ impl Budget {
         idle: std::time::Duration,
     ) -> io::Result<usize> {
         let mut used = self.used.lock().await;
-        let remaining = self
-            .limit
-            .sent_bytes
+        let effective_sent_limit = self.limit.sent_bytes.min(self.direction_limit());
+        let remaining = effective_sent_limit
             .saturating_sub(used.sent_bytes)
             .min(self.limit.max_connection_bytes.saturating_sub(connection));
         if remaining == 0 {
@@ -94,6 +131,44 @@ impl Budget {
         used.sent_bytes += written as u64;
         Ok(written)
     }
+}
+
+pub fn build_budgets(
+    mut limits: BTreeMap<String, Sample>,
+    policy: &Policy,
+    enforce: bool,
+) -> BTreeMap<String, Budget> {
+    for (host, sent_bytes) in policy.limits() {
+        limits.insert(
+            host.clone(),
+            Sample {
+                sent_bytes: *sent_bytes,
+                connections: u64::MAX,
+                max_connection_bytes: *sent_bytes,
+            },
+        );
+    }
+    let mut budgets: BTreeMap<String, Budget> = limits
+        .into_iter()
+        .map(|(host, limit)| {
+            let dir = policy.directions().get(&host).copied();
+            (host, Budget::with_direction(limit, enforce, dir))
+        })
+        .collect();
+    for (host, dir) in policy.directions() {
+        budgets.entry(host.clone()).or_insert_with(|| {
+            Budget::with_direction(
+                Sample {
+                    sent_bytes: u64::MAX,
+                    connections: u64::MAX,
+                    max_connection_bytes: u64::MAX,
+                },
+                enforce,
+                Some(*dir),
+            )
+        });
+    }
+    budgets
 }
 
 #[derive(Debug)]
@@ -112,6 +187,7 @@ pub fn anomalies(
     budgets: &BTreeMap<String, Budget>,
 ) -> Vec<Anomaly> {
     let mut found = BTreeMap::new();
+    let mut received_totals: BTreeMap<String, u64> = BTreeMap::new();
     for event in events {
         if !event.tunnel_established && event.result != "volume_blocked" {
             continue;
@@ -119,12 +195,14 @@ pub fn anomalies(
         let Some(budget) = budgets.get(&event.host) else {
             continue;
         };
+        *received_totals.entry(event.host.clone()).or_default() += event.received_bytes;
         let anomaly = found.entry(event.host.clone()).or_insert_with(|| Anomaly {
             host: event.host.clone(),
             port: event.port,
             observed: Sample::default(),
             limits: budget.limit.clone(),
             blocked: false,
+            direction_anomaly: false,
             attribution: Default::default(),
         });
         anomaly.observed.record(event);
@@ -135,7 +213,16 @@ pub fn anomalies(
     }
     found
         .into_values()
-        .filter(|item| item.blocked || item.observed.exceeds(&item.limits))
+        .map(|mut item| {
+            let dir = budgets.get(&item.host).and_then(|b| b.direction);
+            let recv = received_totals.get(&item.host).copied().unwrap_or(0);
+            item.direction_anomaly =
+                Budget::is_direction_anomalous(item.observed.sent_bytes, recv, dir);
+            item
+        })
+        .filter(|item| {
+            item.blocked || item.direction_anomaly || item.observed.exceeds(&item.limits)
+        })
         .collect()
 }
 
@@ -155,5 +242,24 @@ mod tests {
         assert_eq!(limits.connections, 160);
         assert_eq!(limits.max_connection_bytes, 131072);
         assert!(!limits.exceeds(&limits));
+    }
+
+    #[test]
+    fn download_direction_flags_upload_above_floor_and_allows_heavy_download() {
+        assert!(!Budget::is_direction_anomalous(
+            32 * 1024,
+            0,
+            Some(Direction::Download)
+        ));
+        assert!(!Budget::is_direction_anomalous(
+            100 * 1024,
+            1024 * 1024,
+            Some(Direction::Download)
+        ));
+        assert!(Budget::is_direction_anomalous(
+            512 * 1024,
+            4 * 1024,
+            Some(Direction::Download)
+        ));
     }
 }

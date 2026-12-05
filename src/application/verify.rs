@@ -324,6 +324,9 @@ impl Runner<'_> {
             shorthand: false,
             shim: false,
             save_baseline: false,
+            strict_coverage: false,
+            no_resolve_suspicious: false,
+            deny_sni_mismatch: false,
         };
         let execution = Execution {
             cwd: project.path(),
@@ -339,6 +342,7 @@ impl Runner<'_> {
             self.signals,
             execution,
             None,
+            false,
         )
         .await
     }

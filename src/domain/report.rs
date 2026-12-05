@@ -26,6 +26,12 @@ pub struct Destination {
     pub result: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resolver_hint: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suspicious_name: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sni_status: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sni_host: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub via_upstream_proxy: bool,
     pub connected_ip: Option<IpAddr>,
@@ -48,6 +54,9 @@ type DestinationKey = (
     &'static str,
     Option<IpAddr>,
     Option<&'static str>,
+    Option<&'static str>,
+    Option<&'static str>,
+    Option<String>,
     bool,
 );
 
@@ -64,6 +73,9 @@ impl Records {
             event.result,
             event.connected_ip,
             event.resolver_hint,
+            event.suspicious_name,
+            event.sni_status,
+            event.sni_host.clone(),
             event.tunnel_established,
         );
         let mut records = self.0.lock().unwrap();
@@ -119,15 +131,47 @@ pub struct DirectAttempt {
     pub attempts: u64,
 }
 
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, serde::Deserialize)]
+pub struct SampledProcess {
+    pub pid: u32,
+    pub comm: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, serde::Deserialize)]
+pub struct SampledSocket {
+    pub ip: IpAddr,
+    pub port: u16,
+    pub protocol: String,
+    pub pid: u32,
+    pub comm: String,
+    pub hits: u64,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, serde::Deserialize)]
+pub struct SampledObservations {
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub proxy_env_missing: Vec<SampledProcess>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub unshimmed_exec: Vec<SampledProcess>,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub direct_sockets: Vec<SampledSocket>,
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub env_unreadable: bool,
+}
+
 #[derive(Serialize)]
 pub struct Report {
     pub schema_version: u8,
     pub backend: Backend,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backend_fallback: Option<&'static str>,
     pub mode: Mode,
     pub isolation: &'static str,
     pub coverage: Coverage,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub direct_attempts: Option<Vec<DirectAttempt>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sampled_observations: Option<SampledObservations>,
     pub child_status: Option<ChildStatus>,
     pub run_status: RunStatus,
     pub destinations: Vec<Destination>,
@@ -230,6 +274,9 @@ mod tests {
             reason: "observe",
             result: "completed",
             resolver_hint: None,
+            suspicious_name: None,
+            sni_status: None,
+            sni_host: None,
             via_upstream_proxy: false,
             connected_ip: Some("192.0.2.1".parse().unwrap()),
             tunnel_established: true,

@@ -3,15 +3,15 @@ use std::ffi::OsString;
 
 pub const USAGE: &str = "\
 Usage:
-  veil-tell observe [--backend proxy|isolated] [--report FILE] [--emit-policy FILE] [--baseline FILE | --baseline-out FILE] [--fail-on-new] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
-  veil-tell restrict --backend proxy|isolated --policy FILE [--fail-on-unknown] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
+  veil-tell observe [--backend proxy|isolated] [--strict-coverage] [--no-resolve-suspicious] [--deny-sni-mismatch] [--report FILE] [--emit-policy FILE] [--baseline FILE | --baseline-out FILE] [--fail-on-new] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
+  veil-tell restrict --backend proxy|isolated [--strict-coverage] --policy FILE [--fail-on-unknown] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
   veil-tell verify --source DIR --policy FILE --without HOST:443 --report FILE [--timeout-seconds N] -- COMMAND [ARG...]\n\
   veil-tell ci [--baseline FILE] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]\n\
   veil-tell migrate-baseline npm|pnpm|yarn|bun|cargo FILE\n\
   veil-tell clean [--apply]\n\
   veil-tell accept\n\
   veil-tell version | --version (run an executable named version with veil-tell -- version)
-  veil-tell agent -- COMMAND [ARG...]
+  veil-tell agent [--isolated] [--agent-profile NAME] [--policy FILE | --emit-policy FILE] [--strict-coverage] [--no-resolve-suspicious] [--deny-sni-mismatch] [--shim-runtimes] -- COMMAND [ARG...]
   veil-tell agent-env [--shell bash|zsh|fish]
   veil-tell log [--today | --since DURATION] [--only-new | --only-blocked] [--json]
   veil-tell summary REPORT.JSON [--github-output FILE] [--missing-reason TEXT]
@@ -51,6 +51,9 @@ impl Options {
             shorthand: false,
             shim: false,
             save_baseline,
+            strict_coverage: false,
+            no_resolve_suspicious: false,
+            deny_sni_mismatch: false,
             comparison: Default::default(),
         };
         match args.first().and_then(|arg| arg.to_str()) {
@@ -142,6 +145,15 @@ impl Options {
                 Some("--attribute-npm") if !options.attribute_npm => options.attribute_npm = true,
                 Some("--fail-on-unknown") if !options.fail_on_unknown => {
                     options.fail_on_unknown = true
+                }
+                Some("--strict-coverage") if !options.strict_coverage => {
+                    options.strict_coverage = true
+                }
+                Some("--no-resolve-suspicious") if !options.no_resolve_suspicious => {
+                    options.no_resolve_suspicious = true
+                }
+                Some("--deny-sni-mismatch") if !options.deny_sni_mismatch => {
+                    options.deny_sni_mismatch = true
                 }
                 _ => {
                     return Err(error(format!(

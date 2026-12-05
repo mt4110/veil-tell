@@ -5,7 +5,7 @@ use crate::{
 use base64::Engine;
 use std::{
     ffi::OsString,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, atomic::Ordering},
 };
 use tokio::{net::TcpListener, process::Command, sync::oneshot};
@@ -34,29 +34,202 @@ pub(super) fn restore_upstream(command: &mut std::process::Command) {
     command.env_remove(UPSTREAM).env_remove(LOCAL_PROXY);
 }
 
+struct AgentCli<'a> {
+    isolated: bool,
+    profile: Option<String>,
+    policy: Option<PathBuf>,
+    emit_policy: Option<PathBuf>,
+    strict_coverage: bool,
+    no_resolve_suspicious: bool,
+    deny_sni_mismatch: bool,
+    shim_runtimes: bool,
+    program: &'a OsString,
+    rest: &'a [OsString],
+}
+
+fn parse_args(args: &[OsString]) -> Result<AgentCli<'_>> {
+    let mut isolated = false;
+    let mut profile = None;
+    let mut policy = None;
+    let mut emit_policy = None;
+    let mut strict_coverage = false;
+    let mut no_resolve_suspicious = false;
+    let mut deny_sni_mismatch = false;
+    let mut shim_runtimes = false;
+    let mut i = 0;
+    while let Some(arg) = args.get(i).and_then(|s| s.to_str()) {
+        match arg {
+            "--isolated" if !isolated => {
+                isolated = true;
+                i += 1;
+            }
+            "--agent-profile" if profile.is_none() => {
+                let val = args
+                    .get(i + 1)
+                    .and_then(|s| s.to_str())
+                    .ok_or_else(|| error("missing --agent-profile NAME"))?;
+                profile = Some(val.to_string());
+                i += 2;
+            }
+            "--policy" if policy.is_none() => {
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| error("missing --policy FILE"))?;
+                policy = Some(PathBuf::from(val));
+                i += 2;
+            }
+            "--emit-policy" if emit_policy.is_none() => {
+                let val = args
+                    .get(i + 1)
+                    .ok_or_else(|| error("missing --emit-policy FILE"))?;
+                emit_policy = Some(PathBuf::from(val));
+                i += 2;
+            }
+            "--strict-coverage" if !strict_coverage => {
+                strict_coverage = true;
+                i += 1;
+            }
+            "--no-resolve-suspicious" if !no_resolve_suspicious => {
+                no_resolve_suspicious = true;
+                i += 1;
+            }
+            "--deny-sni-mismatch" if !deny_sni_mismatch => {
+                deny_sni_mismatch = true;
+                i += 1;
+            }
+            "--shim-runtimes" if !shim_runtimes => {
+                shim_runtimes = true;
+                i += 1;
+            }
+            "--" => {
+                let Some(program) = args.get(i + 1) else {
+                    break;
+                };
+                if !program.is_empty() {
+                    if !isolated && (profile.is_some() || policy.is_some() || emit_policy.is_some())
+                    {
+                        return Err(error(
+                            "--agent-profile, --policy, and --emit-policy require --isolated",
+                        ));
+                    }
+                    return Ok(AgentCli {
+                        isolated,
+                        profile,
+                        policy,
+                        emit_policy,
+                        strict_coverage,
+                        no_resolve_suspicious,
+                        deny_sni_mismatch,
+                        shim_runtimes,
+                        program,
+                        rest: &args[i + 2..],
+                    });
+                }
+                break;
+            }
+            _ => break,
+        }
+    }
+    Err(error(
+        "usage: veil-tell agent [--isolated] [--agent-profile NAME] [--policy FILE | --emit-policy FILE] [--strict-coverage] [--no-resolve-suspicious] [--deny-sni-mismatch] [--shim-runtimes] -- COMMAND [ARG...]",
+    ))
+}
+
 pub(crate) async fn run(args: &[OsString], fixture: Option<FixtureResolver>) -> Result<u8> {
-    let [separator, program, rest @ ..] = args else {
-        return Err(error("usage: veil-tell agent -- COMMAND [ARG...]"));
-    };
-    if separator != "--" || program.is_empty() {
-        return Err(error("usage: veil-tell agent -- COMMAND [ARG...]"));
+    let parsed = parse_args(args)?;
+    if parsed.isolated {
+        if parsed.strict_coverage && !cfg!(target_os = "linux") {
+            return Err(error(
+                "strict direct-attempt coverage in isolated agent mode requires Linux seccomp notify",
+            ));
+        }
+        return crate::application::agent_isolated::run(
+            parsed.program,
+            parsed.rest,
+            fixture,
+            crate::application::agent_isolated::IsolatedAgentConfig {
+                profile: parsed.profile,
+                policy: parsed.policy,
+                emit_policy: parsed.emit_policy,
+                no_resolve_suspicious: parsed.no_resolve_suspicious,
+                deny_sni_mismatch: parsed.deny_sni_mismatch,
+                shim_runtimes: parsed.shim_runtimes,
+            },
+        )
+        .await;
     }
     let cwd = std::env::current_dir()?;
-    let result = observe(program, rest, fixture).await;
+    let name = Path::new(parsed.program)
+        .file_name()
+        .unwrap_or(parsed.program)
+        .to_owned();
+    if parsed.strict_coverage {
+        eprintln!(
+            "veil-tell: strict coverage unmet in non-isolated agent mode (direct_attempt_destinations=not_observed) / 非隔離 agent モードでは直接通信が未観測のため --strict-coverage により終了します"
+        );
+        let report = Report {
+            schema_version: 1,
+            backend: Backend::Proxy,
+            backend_fallback: None,
+            mode: Mode::Observe,
+            isolation: "not_requested",
+            coverage: Coverage {
+                proxy: "http_connect_requests",
+                direct_attempt_destinations: "not_observed",
+                dns_attempts: "not_observed",
+                proxy_capture: "not_started",
+            },
+            child_status: None,
+            run_status: RunStatus {
+                exit_code: SETUP_FAILURE,
+                reason: "strict_coverage_unmet",
+            },
+            destinations: Vec::new(),
+            direct_attempts: None,
+            sampled_observations: None,
+            volume_anomalies: Vec::new(),
+            attempted: None,
+            comparison: None,
+        };
+        if let Err(e) = session::append(&cwd, &[name], Some(&report), true) {
+            eprintln!("veil-tell: session log: {e}");
+        }
+        return Ok(SETUP_FAILURE);
+    }
+    let result = observe(
+        parsed.program,
+        parsed.rest,
+        fixture,
+        parsed.no_resolve_suspicious,
+        parsed.deny_sni_mismatch,
+        parsed.shim_runtimes,
+    )
+    .await;
     // Free-form arguments can contain prompts, credentials or tool payloads.
-    let name = Path::new(program).file_name().unwrap_or(program).to_owned();
     if let Err(e) = session::append(&cwd, &[name], result.as_ref().ok(), true) {
         eprintln!("veil-tell: session log: {e}");
     }
-    Ok(result?.run_status.exit_code)
+    let report = result?;
+    eprintln!(
+        "veil-tell: ⚠ unobserved / 未観測: direct_attempt_destinations={}, dns_attempts={}",
+        report.coverage.direct_attempt_destinations, report.coverage.dns_attempts
+    );
+    Ok(report.run_status.exit_code)
 }
 
 async fn observe(
     program: &OsString,
     args: &[OsString],
     fixture: Option<FixtureResolver>,
+    no_resolve_suspicious: bool,
+    deny_sni_mismatch: bool,
+    shim_runtimes: bool,
 ) -> Result<Report> {
-    let shims = session::install_shims()?;
+    let shims = if shim_runtimes {
+        session::install_runtime_shims()?
+    } else {
+        session::install_shims()?
+    };
     let path = std::env::var_os("PATH").unwrap_or_default();
     let path = std::env::join_paths(
         std::iter::once(shims.clone()).chain(std::env::split_paths(&path).filter(|p| p != &shims)),
@@ -76,6 +249,7 @@ async fn observe(
         None => None,
     };
     let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let proxy_port = listener.local_addr()?.port();
     let secret = credential()?;
     let url = format!("http://veil:{secret}@{}", listener.local_addr()?);
     let proxy = Arc::new(proxy::Proxy {
@@ -94,6 +268,9 @@ async fn observe(
         dns_attempts: None,
         incomplete: Default::default(),
         allow_fake_ip: std::env::var_os("VEIL_TELL_ALLOW_FAKE_IP").is_some_and(|s| s == "1"),
+        no_resolve_suspicious,
+        deny_sni_mismatch,
+        hostname_guard: Default::default(),
         upstream,
         interfaces: proxy::host_interfaces()?,
         fixture,
@@ -115,6 +292,17 @@ async fn observe(
     // TUIs manage terminal modes themselves and receive normal terminal signals.
     let mut signals = RunSignals::new()?;
     let mut child = command.spawn()?;
+    let sampler = child.id().map(|root_pid| {
+        crate::infrastructure::descendants::spawn_sampler(
+            crate::infrastructure::descendants::SamplerConfig {
+                root_pid,
+                proxy_port,
+                expected_proxy_url: url.clone(),
+                shim_dirs: vec![shims.clone()],
+                shimmed_names: session::shimmed_command_names(true),
+            },
+        )
+    });
     let (stop, stopped) = oneshot::channel();
     let mut server = tokio::spawn(proxy::serve(
         proxy::Listener::Tcp(listener),
@@ -143,6 +331,7 @@ async fn observe(
             }
         }
     };
+    let sampled = sampler.map(|s| s.finish());
     let code = isolation::shell_exit(status);
     let (exit_code, reason) = if !proxy_ok {
         (SETUP_FAILURE, "proxy_stopped")
@@ -153,14 +342,30 @@ async fn observe(
     } else {
         (code, "child_failed")
     };
+    let direct_attempt_destinations = if sampled.is_some() {
+        "sampled"
+    } else {
+        "not_observed"
+    };
+    let (direct_attempts, sampled_observations) = match sampled {
+        Some((obs, da)) => {
+            let has_obs = !obs.proxy_env_missing.is_empty()
+                || !obs.unshimmed_exec.is_empty()
+                || !obs.direct_sockets.is_empty()
+                || obs.env_unreadable;
+            (Some(da), has_obs.then_some(obs))
+        }
+        None => (None, None),
+    };
     Ok(Report {
         schema_version: 1,
         backend: Backend::Proxy,
+        backend_fallback: None,
         mode: Mode::Observe,
         isolation: "not_requested",
         coverage: Coverage {
             proxy: "http_connect_requests",
-            direct_attempt_destinations: "not_observed",
+            direct_attempt_destinations,
             dns_attempts: "not_observed",
             proxy_capture: match reason {
                 "proxy_stopped" => "until_proxy_stopped",
@@ -171,9 +376,66 @@ async fn observe(
         child_status: Some(status.into()),
         run_status: RunStatus { exit_code, reason },
         destinations: proxy.records.snapshot(),
-        direct_attempts: None,
+        direct_attempts,
+        sampled_observations,
         volume_anomalies: Vec::new(),
         attempted: None,
         comparison: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_args_accepts_strict_coverage_before_separator() {
+        let args: Vec<OsString> = ["--strict-coverage", "--", "echo", "hi"]
+            .into_iter()
+            .map(OsString::from)
+            .collect();
+        let parsed = parse_args(&args).unwrap();
+        assert!(parsed.strict_coverage);
+        assert!(!parsed.isolated);
+        assert!(!parsed.no_resolve_suspicious);
+        assert!(!parsed.deny_sni_mismatch);
+        assert!(!parsed.shim_runtimes);
+        assert_eq!(parsed.program, "echo");
+        assert_eq!(parsed.rest, &[OsString::from("hi")]);
+    }
+
+    #[test]
+    fn parse_args_requires_isolated_for_profile_or_policy() {
+        let args: Vec<OsString> = ["--agent-profile", "codex", "--", "echo"]
+            .into_iter()
+            .map(OsString::from)
+            .collect();
+        assert!(parse_args(&args).is_err());
+
+        let ok_args: Vec<OsString> = [
+            "--isolated",
+            "--agent-profile",
+            "codex",
+            "--emit-policy",
+            "../state/p.toml",
+            "--",
+            "echo",
+        ]
+        .into_iter()
+        .map(OsString::from)
+        .collect();
+        let parsed = parse_args(&ok_args).unwrap();
+        assert!(parsed.isolated);
+        assert_eq!(parsed.profile.as_deref(), Some("codex"));
+    }
+
+    #[tokio::test]
+    async fn agent_strict_coverage_exits_125_without_spawning_child() {
+        let args: Vec<OsString> = ["--strict-coverage", "--", "/bin/echo", "should-not-run"]
+            .into_iter()
+            .map(OsString::from)
+            .collect();
+        let code = run(&args, None).await.unwrap();
+        assert_eq!(code, SETUP_FAILURE);
+    }
 }
