@@ -108,11 +108,20 @@ pub(crate) async fn run(mut options: Options, fixture: Option<FixtureResolver>) 
     } else {
         None
     };
+    let agent_ports_dir = (std::env::var_os("VEIL_TELL_ISOLATED").as_deref()
+        != Some(std::ffi::OsStr::new("1")))
+    .then(|| std::env::var_os(agent::AGENT_PORTS_DIR))
+    .flatten()
+    .map(std::path::PathBuf::from)
+    .filter(|p| p.is_dir());
     let mut guards = Vec::new();
     if options.comparison.automatic || options.comparison.ci {
         guards.push(state.as_path());
     }
     if let Some(path) = agent_state.as_deref() {
+        guards.push(path);
+    }
+    if let Some(path) = agent_ports_dir.as_deref() {
         guards.push(path);
     }
     let stdin = options.shim.then(session::shim_stdin).transpose()?;
@@ -183,6 +192,14 @@ fn select_proxy_fallback(
     options.backend = Backend::Proxy;
     *fallback_used = true;
     Ok(())
+}
+
+struct RegisteredPortFile(std::path::PathBuf);
+
+impl Drop for RegisteredPortFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 struct RunSignals {
@@ -414,6 +431,20 @@ async fn run_command(
         },
     )
     .await?;
+    let _registered_port = match &listener {
+        proxy::Listener::Tcp(tcp) => tcp.local_addr().ok().and_then(|addr| {
+            let dir = std::env::var_os(agent::AGENT_PORTS_DIR)?;
+            let dir_path = Path::new(&dir);
+            if !dir_path.is_dir() {
+                return None;
+            }
+            let file = dir_path.join(format!("{}.port", std::process::id()));
+            std::fs::write(&file, format!("{}\n", addr.port())).ok()?;
+            Some(RegisteredPortFile(file))
+        }),
+        #[cfg(target_os = "linux")]
+        proxy::Listener::Unix(_) => None,
+    };
     let (stop, stopped) = oneshot::channel();
     let mut proxy_task = tokio::spawn(proxy::serve(listener, Arc::clone(&proxy), stopped));
     if options.mode == Mode::Observe && options.backend == Backend::Proxy {

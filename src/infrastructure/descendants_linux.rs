@@ -1,11 +1,14 @@
 //! Linux /proc-based descendant process and socket sampler.
 
-use super::{SampleAccumulator, SamplerConfig, is_proxy_loopback};
+use super::{
+    SampleAccumulator, SamplerConfig, env_has_allowed_proxy, is_allowed_proxy_url,
+    is_proxy_loopback, is_self_shim_exe,
+};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::os::unix::fs::MetadataExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 struct ProcMeta {
     ppid: u32,
@@ -65,11 +68,31 @@ pub fn sample_once(config: &SamplerConfig, acc: &mut SampleAccumulator) {
         }
     }
 
+    let allowed_ports = config.allowed_ports();
+    let self_exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.canonicalize().ok());
+    let host_net_ns = fs::read_link("/proc/self/ns/net").ok();
+
     let mut inode_owners: BTreeMap<u64, (u32, String)> = BTreeMap::new();
     for (pid, meta) in &descendants {
         let proc_dir = Path::new("/proc").join(pid.to_string());
-        check_environ(&proc_dir, *pid, &meta.comm, config, acc);
-        check_unshimmed(&proc_dir, *pid, &meta.comm, config, acc);
+        let exe = fs::read_link(proc_dir.join("exe")).ok();
+        check_unshimmed_exe(exe.as_deref(), *pid, &meta.comm, config, acc);
+        if !is_self_shim_process(&proc_dir, exe.as_deref(), self_exe.as_deref()) {
+            let in_isolated_netns = host_net_ns
+                .as_ref()
+                .zip(fs::read_link(proc_dir.join("ns/net")).ok())
+                .is_some_and(|(host, child)| host != &child);
+            check_environ(
+                &proc_dir,
+                *pid,
+                meta,
+                &allowed_ports,
+                in_isolated_netns,
+                acc,
+            );
+        }
         collect_socket_inodes(&proc_dir, *pid, &meta.comm, &mut inode_owners);
     }
 
@@ -94,7 +117,7 @@ pub fn sample_once(config: &SamplerConfig, acc: &mut SampleAccumulator) {
             proto,
             is_v6,
             is_tcp,
-            config.proxy_port,
+            &allowed_ports,
             &inode_owners,
             acc,
         );
@@ -119,40 +142,69 @@ fn read_stat(proc_dir: &Path) -> Option<ProcMeta> {
     })
 }
 
+fn is_self_shim_process(proc_dir: &Path, exe: Option<&Path>, self_exe: Option<&Path>) -> bool {
+    let Some(exe) = exe else {
+        return false;
+    };
+    if !is_self_shim_exe(exe, self_exe) {
+        return false;
+    }
+    let Ok(cmdline) = fs::read(proc_dir.join("cmdline")) else {
+        return false;
+    };
+    let mut args = cmdline.split(|&b| b == 0).skip(1);
+    matches!(
+        args.next(),
+        Some(b"__veil_tell_shim") | Some(b"__veil_tell_linux_relay")
+    )
+}
+
 fn check_environ(
     proc_dir: &Path,
     pid: u32,
-    comm: &str,
-    config: &SamplerConfig,
+    meta: &ProcMeta,
+    allowed_ports: &BTreeSet<u16>,
+    in_isolated_netns: bool,
     acc: &mut SampleAccumulator,
 ) {
     let Ok(bytes) = fs::read(proc_dir.join("environ")) else {
         return;
     };
-    let mut found = false;
-    for entry in bytes.split(|&b| b == 0) {
-        if let Some(val) = entry
-            .strip_prefix(b"HTTPS_PROXY=")
-            .or_else(|| entry.strip_prefix(b"https_proxy="))
-            && val == config.expected_proxy_url.as_bytes()
-        {
-            found = true;
-            break;
-        }
-    }
-    if !found {
-        acc.record_missing_env(pid, comm.to_string());
-    }
+    let entries: Vec<String> = bytes
+        .split(|&b| b == 0)
+        .filter(|e| !e.is_empty())
+        .map(|e| String::from_utf8_lossy(e).into_owned())
+        .collect();
+    let has_proxy = if env_has_allowed_proxy(&entries, allowed_ports) {
+        true
+    } else if in_isolated_netns {
+        // Inside an isolated bwrap netns, the relay listens on an ephemeral 127.0.0.1 port.
+        entries.iter().any(|entry| {
+            entry
+                .strip_prefix("HTTPS_PROXY=")
+                .or_else(|| entry.strip_prefix("https_proxy="))
+                .is_some_and(|val| {
+                    let trimmed = val.trim();
+                    let host_ok = trimmed.contains("127.0.0.1:")
+                        || trimmed.contains("localhost:")
+                        || trimmed.contains("[::1]:");
+                    host_ok && !is_allowed_proxy_url(trimmed, &BTreeSet::from([0]))
+                })
+        })
+    } else {
+        false
+    };
+    acc.observe_env_status(pid, meta.starttime, &meta.comm, has_proxy);
 }
 
-fn check_unshimmed(
-    proc_dir: &Path,
+fn check_unshimmed_exe(
+    exe: Option<&Path>,
     pid: u32,
     comm: &str,
     config: &SamplerConfig,
     acc: &mut SampleAccumulator,
 ) {
-    let Ok(exe) = fs::read_link(proc_dir.join("exe")) else {
+    let Some(exe) = exe else {
         return;
     };
     let Some(name) = exe.file_name().and_then(|s| s.to_str()) else {
@@ -192,7 +244,7 @@ fn parse_proc_net(
     proto: &'static str,
     is_v6: bool,
     is_tcp: bool,
-    proxy_port: u16,
+    allowed_ports: &BTreeSet<u16>,
     inodes: &BTreeMap<u64, (u32, String)>,
     acc: &mut SampleAccumulator,
 ) {
@@ -214,7 +266,7 @@ fn parse_proc_net(
         let Some((ip, port)) = parse_hex_addr_port(cols[2], is_v6) else {
             continue;
         };
-        if port == 0 || ip.is_unspecified() || is_proxy_loopback(ip, port, proxy_port) {
+        if port == 0 || ip.is_unspecified() || is_proxy_loopback(ip, port, allowed_ports) {
             continue;
         }
         acc.record_socket(ip, port, proto, *pid, comm.clone());
@@ -255,10 +307,74 @@ mod tests {
         let mut inodes = BTreeMap::new();
         inodes.insert(42424, (1234, "python3".to_string()));
         let mut acc = SampleAccumulator::default();
-        parse_proc_net(sample, "tcp", false, true, 8080, &inodes, &mut acc);
+        parse_proc_net(
+            sample,
+            "tcp",
+            false,
+            true,
+            &BTreeSet::from([8080]),
+            &inodes,
+            &mut acc,
+        );
         let (obs, attempts) = acc.into_report();
         assert_eq!(attempts.len(), 1);
         assert_eq!(attempts[0].port, 0x238D);
         assert_eq!(obs.direct_sockets[0].comm, "python3");
+    }
+
+    #[test]
+    fn sleep_and_shim_ports_are_not_false_positives_on_linux() {
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("0.8")
+            .env("HTTPS_PROXY", "http://veil:other@127.0.0.1:45555")
+            .spawn()
+            .unwrap();
+        let cfg = SamplerConfig {
+            root_pid: child.id(),
+            proxy_port: 44444,
+            expected_proxy_url: "http://veil:secret@127.0.0.1:44444".into(),
+            ports_dir: None,
+            shim_dirs: vec![],
+            shimmed_names: vec![],
+        };
+        let mut dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("shim.port"), "45555\n").unwrap();
+        let mut cfg = cfg;
+        cfg.ports_dir = Some(dir.path().to_path_buf());
+
+        let mut acc = SampleAccumulator::default();
+        super::super::sample_once(&cfg, &mut acc);
+        std::thread::sleep(std::time::Duration::from_millis(260));
+        super::super::sample_once(&cfg, &mut acc);
+        let _ = child.kill();
+        let _ = child.wait();
+        let (obs, _) = acc.into_report();
+        assert!(obs.proxy_env_missing.is_empty());
+        drop(dir);
+    }
+
+    #[test]
+    fn env_stripped_child_is_detected_after_two_samples_on_linux() {
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("0.8")
+            .env_clear()
+            .spawn()
+            .unwrap();
+        let cfg = SamplerConfig {
+            root_pid: child.id(),
+            proxy_port: 44444,
+            expected_proxy_url: "http://veil:secret@127.0.0.1:44444".into(),
+            ports_dir: None,
+            shim_dirs: vec![],
+            shimmed_names: vec![],
+        };
+        let mut acc = SampleAccumulator::default();
+        super::super::sample_once(&cfg, &mut acc);
+        std::thread::sleep(std::time::Duration::from_millis(260));
+        super::super::sample_once(&cfg, &mut acc);
+        let _ = child.kill();
+        let _ = child.wait();
+        let (obs, _) = acc.into_report();
+        assert_eq!(obs.proxy_env_missing.len(), 1);
     }
 }

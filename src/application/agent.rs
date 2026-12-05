@@ -13,6 +13,7 @@ use tokio::{net::TcpListener, process::Command, sync::oneshot};
 
 const LOCAL_PROXY: &str = "VEIL_TELL_AGENT_LOCAL_PROXY";
 const UPSTREAM: &str = "VEIL_TELL_AGENT_UPSTREAM";
+pub(crate) const AGENT_PORTS_DIR: &str = "VEIL_TELL_AGENT_PORTS_DIR";
 
 fn https_proxy() -> Option<OsString> {
     std::env::var_os("HTTPS_PROXY").or_else(|| std::env::var_os("https_proxy"))
@@ -294,6 +295,7 @@ async fn observe(
         interfaces: proxy::host_interfaces()?,
         fixture,
     });
+    let ports_dir = tempfile::tempdir().ok();
     let mut command = Command::new(program);
     command
         .args(args)
@@ -304,6 +306,9 @@ async fn observe(
         .env_remove(UPSTREAM)
         .env("NODE_USE_ENV_PROXY", "1")
         .kill_on_drop(true);
+    if let Some(dir) = &ports_dir {
+        command.env(AGENT_PORTS_DIR, dir.path());
+    }
     if let Some(original) = original {
         command.env(UPSTREAM, original);
     }
@@ -317,6 +322,7 @@ async fn observe(
                 root_pid,
                 proxy_port,
                 expected_proxy_url: url.clone(),
+                ports_dir: ports_dir.as_ref().map(|d| d.path().to_path_buf()),
                 shim_dirs: vec![shims.clone()],
                 shimmed_names: session::shimmed_command_names(true),
             },

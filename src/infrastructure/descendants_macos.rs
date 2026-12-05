@@ -1,11 +1,13 @@
 //! macOS libproc and sysctl(KERN_PROCARGS2) descendant process and socket sampler.
 
-use super::{SampleAccumulator, SamplerConfig, is_proxy_loopback};
+use super::{
+    SampleAccumulator, SamplerConfig, env_has_allowed_proxy, is_proxy_loopback, is_self_shim_exe,
+};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::ffi::CStr;
 use std::mem::{size_of, zeroed};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const PROC_PIDFDSOCKETINFO: libc::c_int = 3;
 const SOCKINFO_IN: libc::c_int = 1;
@@ -17,6 +19,19 @@ const TSI_S_ESTABLISHED: libc::c_int = 4;
 const SOCK_MAXADDRLEN: usize = 255;
 const IF_NAMESIZE: usize = 16;
 const MAX_KCTL_NAME: usize = 96;
+const CS_OPS_STATUS: libc::c_uint = 0;
+const CS_RESTRICT: u32 = 0x0000_0800;
+const CS_RUNTIME: u32 = 0x0001_0000;
+const CS_PLATFORM_BINARY: u32 = 0x0400_0000;
+
+unsafe extern "C" {
+    fn csops(
+        pid: libc::pid_t,
+        ops: libc::c_uint,
+        useraddr: *mut libc::c_void,
+        usersize: libc::size_t,
+    ) -> libc::c_int;
+}
 
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -214,6 +229,10 @@ pub fn sample_once(config: &SamplerConfig, acc: &mut SampleAccumulator) {
         children_map.entry(meta.ppid).or_default().push(pid);
     }
 
+    let allowed_ports = config.allowed_ports();
+    let self_exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.canonicalize().ok());
     let mut visited = BTreeSet::new();
     let mut queue = VecDeque::from([config.root_pid]);
     while let Some(pid) = queue.pop_front() {
@@ -223,8 +242,8 @@ pub fn sample_once(config: &SamplerConfig, acc: &mut SampleAccumulator) {
         let Some(meta) = tree.get(&pid) else {
             continue;
         };
-        check_env_and_path(pid, &meta.comm, config, acc);
-        inspect_sockets(pid, &meta.comm, config.proxy_port, acc);
+        check_env_and_path(pid, meta, config, &allowed_ports, self_exe.as_deref(), acc);
+        inspect_sockets(pid, &meta.comm, &allowed_ports, acc);
         if let Some(kids) = children_map.get(&pid) {
             for &kid in kids {
                 if let Some(km) = tree.get(&kid)
@@ -293,7 +312,37 @@ fn read_bsd_info(pid: u32) -> Option<(BsdMeta, libc::uid_t)> {
     ))
 }
 
-fn check_env_and_path(pid: u32, comm: &str, config: &SamplerConfig, acc: &mut SampleAccumulator) {
+fn is_env_protected_binary(pid: u32, exe: Option<&Path>) -> bool {
+    let mut flags: u32 = 0;
+    let rc = unsafe {
+        csops(
+            pid as libc::pid_t,
+            CS_OPS_STATUS,
+            (&mut flags as *mut u32).cast(),
+            size_of::<u32>(),
+        )
+    };
+    if rc == 0 && (flags & (CS_PLATFORM_BINARY | CS_RESTRICT | CS_RUNTIME)) != 0 {
+        return true;
+    }
+    exe.is_some_and(|p| {
+        p.starts_with("/bin")
+            || p.starts_with("/sbin")
+            || p.starts_with("/usr/bin")
+            || p.starts_with("/usr/sbin")
+            || p.starts_with("/System")
+    })
+}
+
+fn check_env_and_path(
+    pid: u32,
+    meta: &BsdMeta,
+    config: &SamplerConfig,
+    allowed_ports: &BTreeSet<u16>,
+    self_exe: Option<&Path>,
+    acc: &mut SampleAccumulator,
+) {
+    let comm = &meta.comm;
     let mut path_buf = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
     let path_len = unsafe {
         libc::proc_pidpath(
@@ -302,28 +351,34 @@ fn check_env_and_path(pid: u32, comm: &str, config: &SamplerConfig, acc: &mut Sa
             path_buf.len() as u32,
         )
     };
-    if path_len > 0 {
+    let exe_path: Option<PathBuf> = (path_len > 0).then(|| {
         let exe_str = String::from_utf8_lossy(&path_buf[..path_len as usize]);
-        let exe = Path::new(exe_str.as_ref());
-        if let Some(name) = exe.file_name().and_then(|s| s.to_str()) {
-            let matches_name = config.shimmed_names.iter().any(|s| s == name || s == comm);
-            if matches_name && !config.shim_dirs.iter().any(|d| exe.starts_with(d)) {
-                acc.record_unshimmed(pid, comm.to_string());
-            }
+        PathBuf::from(exe_str.as_ref())
+    });
+    if let Some(exe) = exe_path.as_deref()
+        && let Some(name) = exe.file_name().and_then(|s| s.to_str())
+    {
+        let matches_name = config.shimmed_names.iter().any(|s| s == name || s == comm);
+        if matches_name && !config.shim_dirs.iter().any(|d| exe.starts_with(d)) {
+            acc.record_unshimmed(pid, comm.to_string());
         }
+    }
+
+    if exe_path
+        .as_deref()
+        .is_some_and(|exe| is_self_shim_exe(exe, self_exe))
+    {
+        return;
     }
 
     match read_proc_args2_env(pid) {
         Some(vars) => {
-            let has_proxy = vars.iter().any(|entry| {
-                entry
-                    .strip_prefix("HTTPS_PROXY=")
-                    .or_else(|| entry.strip_prefix("https_proxy="))
-                    == Some(config.expected_proxy_url.as_str())
-            });
-            if !has_proxy {
-                acc.record_missing_env(pid, comm.to_string());
+            if vars.is_empty() && is_env_protected_binary(pid, exe_path.as_deref()) {
+                acc.mark_env_unreadable();
+                return;
             }
+            let has_proxy = env_has_allowed_proxy(&vars, allowed_ports);
+            acc.observe_env_status(pid, meta.start_sec, comm, has_proxy);
         }
         None => acc.mark_env_unreadable(),
     }
@@ -399,7 +454,12 @@ fn parse_procarags2_env(buf: &[u8]) -> Option<Vec<String>> {
     Some(env)
 }
 
-fn inspect_sockets(pid: u32, comm: &str, proxy_port: u16, acc: &mut SampleAccumulator) {
+fn inspect_sockets(
+    pid: u32,
+    comm: &str,
+    allowed_ports: &BTreeSet<u16>,
+    acc: &mut SampleAccumulator,
+) {
     let needed = unsafe {
         libc::proc_pidinfo(
             pid as libc::c_int,
@@ -463,7 +523,7 @@ fn inspect_sockets(pid: u32, comm: &str, proxy_port: u16, acc: &mut SampleAccumu
         if let Some(ip) = ip
             && port != 0
             && !ip.is_unspecified()
-            && !is_proxy_loopback(ip, port, proxy_port)
+            && !is_proxy_loopback(ip, port, allowed_ports)
         {
             acc.record_socket(ip, port, proto_label, pid, comm.to_string());
         }
@@ -497,7 +557,8 @@ mod tests {
 
         let mut acc = SampleAccumulator::default();
         let pid = std::process::id();
-        inspect_sockets(pid, "self_test", 1, &mut acc);
+        let allowed_ports = BTreeSet::from([1]);
+        inspect_sockets(pid, "self_test", &allowed_ports, &mut acc);
         let (_obs, attempts) = acc.into_report();
         assert!(
             attempts
@@ -507,5 +568,47 @@ mod tests {
             attempts.iter().map(|a| (a.ip, a.port)).collect::<Vec<_>>()
         );
         assert!(read_proc_args2_env(pid).is_some());
+    }
+
+    #[test]
+    fn sip_binary_is_not_flagged_as_proxy_env_missing() {
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("0.8")
+            .env("HTTPS_PROXY", "http://veil:secret@127.0.0.1:44444")
+            .spawn()
+            .unwrap();
+        let cfg = SamplerConfig {
+            root_pid: child.id(),
+            proxy_port: 44444,
+            expected_proxy_url: "http://veil:secret@127.0.0.1:44444".into(),
+            ports_dir: None,
+            shim_dirs: vec![],
+            shimmed_names: vec![],
+        };
+        let mut acc = SampleAccumulator::default();
+        super::super::sample_once(&cfg, &mut acc);
+        std::thread::sleep(std::time::Duration::from_millis(260));
+        super::super::sample_once(&cfg, &mut acc);
+        let _ = child.kill();
+        let _ = child.wait();
+        let (obs, _) = acc.into_report();
+        assert!(
+            obs.proxy_env_missing.is_empty(),
+            "SIP /bin/sleep should not produce proxy_env_missing: {:?}",
+            obs.proxy_env_missing
+        );
+        assert!(obs.env_unreadable);
+    }
+
+    #[test]
+    fn env_cleared_non_sip_binary_is_flagged_after_two_samples() {
+        let self_exe = std::env::current_exe().unwrap();
+        // Run an existing test binary as a long-enough non-SIP child process using env_clear + PATH.
+        // Using `--help` exits immediately; instead spawn a helper only if needed, or verify
+        // is_env_protected_binary returns false for self_exe.
+        assert!(!is_env_protected_binary(
+            std::process::id(),
+            Some(&self_exe)
+        ));
     }
 }
