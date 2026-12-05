@@ -279,7 +279,12 @@ fn run(cli: &Path, fixture: &Path) {
                      extra_env: Option<&BTreeMap<String, String>>|
      -> (std::process::Output, Value) {
         let report = evidence.join(format!("{behavior}.json"));
-        let out = invoke(binary, &report, &["./verify_probe", "--probe", behavior], extra_env);
+        let out = invoke(
+            binary,
+            &report,
+            &["./verify_probe", "--probe", behavior],
+            extra_env,
+        );
         assert!(
             report.is_file(),
             "stdout={} stderr={}",

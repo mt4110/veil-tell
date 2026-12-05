@@ -252,7 +252,12 @@ fn test_manager(cli: &Path, tool: &Path, manager: &str) {
         "PATH".to_string(),
         format!("{}:{sys_path}", tool.parent().unwrap().display()),
     );
-    let ver_out = run_with_env(&project, &[tool.to_str().unwrap(), "--version"], &env_map, Some(0));
+    let ver_out = run_with_env(
+        &project,
+        &[tool.to_str().unwrap(), "--version"],
+        &env_map,
+        Some(0),
+    );
     let version = String::from_utf8_lossy(&ver_out.stdout).trim().to_string();
 
     let mut runtime_tool = tool.to_path_buf();
@@ -273,7 +278,9 @@ fn test_manager(cli: &Path, tool: &Path, manager: &str) {
         test_pnpm_store(cli, runtime_tool.clone(), &project, &env_map, &version);
     }
     if matches!(manager, "npm" | "pnpm" | "yarn" | "bun") {
-        test_native_isolated_native_roundtrip(cli, tool, manager, &project, &env_map, &version, false);
+        test_native_isolated_native_roundtrip(
+            cli, tool, manager, &project, &env_map, &version, false,
+        );
         if manager == "yarn" && !version.starts_with("1.") {
             test_native_isolated_native_roundtrip(
                 cli, tool, manager, &project, &env_map, &version, true,
@@ -485,7 +492,10 @@ fn test_corepack(cli: &Path, corepack: &Path, standalone: &Path, node: &Path) {
     let sys_path = env::var("PATH").unwrap_or_default();
     env_map.insert("HOME".to_string(), home.display().to_string());
     env_map.insert("COREPACK_HOME".to_string(), cache.display().to_string());
-    env_map.insert("PATH".to_string(), format!("{}:{sys_path}", bin_dir.display()));
+    env_map.insert(
+        "PATH".to_string(),
+        format!("{}:{sys_path}", bin_dir.display()),
+    );
 
     write_json(
         &project.join("package.json"),
@@ -495,7 +505,11 @@ fn test_corepack(cli: &Path, corepack: &Path, standalone: &Path, node: &Path) {
             "packageManager": "pnpm@10.34.9"
         }),
     );
-    fs::write(project.join("pnpm-workspace.yaml"), "storeDir: .pnpm-store\n").unwrap();
+    fs::write(
+        project.join("pnpm-workspace.yaml"),
+        "storeDir: .pnpm-store\n",
+    )
+    .unwrap();
 
     let cli_s = cli.to_str().unwrap();
     let cold = run_with_env(
@@ -624,7 +638,10 @@ fn test_install_home_and_accept(cli: &Path, npm: &Path, node: &Path) {
     env_map.remove("CI");
     env_map.remove("VEIL_TELL_PROJECT_HOME");
     let sys_path = env::var("PATH").unwrap_or_default();
-    env_map.insert("PATH".to_string(), format!("{}:{sys_path}", tools.display()));
+    env_map.insert(
+        "PATH".to_string(),
+        format!("{}:{sys_path}", tools.display()),
+    );
     env_map.insert(
         "NPM_CONFIG_PREFIX".to_string(),
         root.join("unused-prefix").display().to_string(),
@@ -656,7 +673,14 @@ writeFileSync(join(homedir(), 'fixture-program'), '#!/bin/sh\\nprintf \"ready\"\
 
     run_with_env(
         &project,
-        &[cli_s, "npm", "install", "--offline", "--no-audit", "--no-fund"],
+        &[
+            cli_s,
+            "npm",
+            "install",
+            "--offline",
+            "--no-audit",
+            "--no-fund",
+        ],
         &native_env,
         Some(0),
     );
@@ -665,10 +689,20 @@ writeFileSync(join(homedir(), 'fixture-program'), '#!/bin/sh\\nprintf \"ready\"\
     let project_home = project.join(".veil-home");
     symlink(&host_home, &project_home).unwrap();
     let mut persistent = native_env.clone();
-    persistent.insert("VEIL_TELL_PROJECT_HOME".to_string(), ".veil-home".to_string());
+    persistent.insert(
+        "VEIL_TELL_PROJECT_HOME".to_string(),
+        ".veil-home".to_string(),
+    );
     run_with_env(
         &project,
-        &[cli_s, "npm", "install", "--offline", "--no-audit", "--no-fund"],
+        &[
+            cli_s,
+            "npm",
+            "install",
+            "--offline",
+            "--no-audit",
+            "--no-fund",
+        ],
         &persistent,
         Some(125),
     );
@@ -677,7 +711,14 @@ writeFileSync(join(homedir(), 'fixture-program'), '#!/bin/sh\\nprintf \"ready\"\
     fs::rename(&project_home, project.join("invalid-home-link")).unwrap();
     run_with_env(
         &project,
-        &[cli_s, "npm", "install", "--offline", "--no-audit", "--no-fund"],
+        &[
+            cli_s,
+            "npm",
+            "install",
+            "--offline",
+            "--no-audit",
+            "--no-fund",
+        ],
         &persistent,
         Some(0),
     );
@@ -777,8 +818,7 @@ try {{
         let source = &entry["attribution"][0];
         assert_eq!(source["package"]["name"], "install-home-fixture");
         assert_eq!(fs::read(&baseline).unwrap(), original);
-        let pend_val: Value =
-            serde_json::from_str(&fs::read_to_string(&pending).unwrap()).unwrap();
+        let pend_val: Value = serde_json::from_str(&fs::read_to_string(&pending).unwrap()).unwrap();
         assert_eq!(pend_val["key"], "npm");
         run_with_env(&project, &[cli_s, "accept"], run_env, Some(0));
         assert!(!pending.exists());

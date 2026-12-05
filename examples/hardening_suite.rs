@@ -309,7 +309,12 @@ fn main() {
             "--emit-policy",
         ])
         .arg(&draft_path)
-        .args(["--", "./probe", "--probe-isolated-agent", &direct_port.to_string()])
+        .args([
+            "--",
+            "./probe",
+            "--probe-isolated-agent",
+            &direct_port.to_string(),
+        ])
         .status()
         .unwrap();
     stop_api.store(true, Ordering::Relaxed);

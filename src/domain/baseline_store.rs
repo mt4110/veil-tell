@@ -1,8 +1,6 @@
 //! Baseline persistence, session comparison lifecycle, and review workflow (`clean`, `migrate`, `accept`).
 
-use super::{
-    Baseline, Comparison, MAX_BYTES, MAX_PENDING_BYTES, Options,
-};
+use super::{Baseline, Comparison, MAX_BYTES, MAX_PENDING_BYTES, Options};
 use crate::domain::attribution_model::Backend;
 use crate::report::{Attempted, Destination, OutputFile};
 use crate::{Result, error};

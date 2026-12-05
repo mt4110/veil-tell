@@ -18,7 +18,10 @@ struct EntrySnap {
 
 fn collect_snapshot(root: &Path, current: &Path, out: &mut BTreeMap<PathBuf, EntrySnap>) {
     let meta = fs::symlink_metadata(current).unwrap();
-    let rel = current.strip_prefix(root).unwrap_or(Path::new("")).to_path_buf();
+    let rel = current
+        .strip_prefix(root)
+        .unwrap_or(Path::new(""))
+        .to_path_buf();
     let ft = meta.file_type();
     let link = if ft.is_symlink() {
         Some(fs::read_link(current).unwrap())
@@ -170,17 +173,17 @@ pub(crate) fn test_pnpm_store(
             "bin": {"test-store-bin": "bin.js"},
         }),
     );
-    fs::write(dependency.join("index.js"), "module.exports = 'store-dep-ok';\n").unwrap();
+    fs::write(
+        dependency.join("index.js"),
+        "module.exports = 'store-dep-ok';\n",
+    )
+    .unwrap();
     fs::write(
         dependency.join("bin.js"),
         "#!/usr/bin/env node\nconsole.log('store-bin-ok');\n",
     )
     .unwrap();
-    fs::set_permissions(
-        dependency.join("bin.js"),
-        fs::Permissions::from_mode(0o755),
-    )
-    .unwrap();
+    fs::set_permissions(dependency.join("bin.js"), fs::Permissions::from_mode(0o755)).unwrap();
 
     let marker_file = project.join("precheck-ran.marker");
     let precheck_dep = project.join("precheck-marker-dep");
@@ -231,7 +234,12 @@ pub(crate) fn test_pnpm_store(
     let modules_dir = project.join("node_modules");
     assert!(!modules_dir.exists());
 
-    run_with_env(&project, &[tool_s, "install", "--offline"], &env_map, Some(0));
+    run_with_env(
+        &project,
+        &[tool_s, "install", "--offline"],
+        &env_map,
+        Some(0),
+    );
     let modules = modules_dir.join(".modules.yaml");
     assert!(modules.is_file());
     let native_modules = snapshot_modules(&modules_dir);
@@ -248,7 +256,10 @@ pub(crate) fn test_pnpm_store(
     );
     let bin_path = modules_dir.join(".bin/test-store-bin");
     let bin_out = run_with_env(&project, &[bin_path.to_str().unwrap()], &env_map, Some(0));
-    assert_eq!(String::from_utf8_lossy(&bin_out.stdout).trim(), "store-bin-ok");
+    assert_eq!(
+        String::from_utf8_lossy(&bin_out.stdout).trim(),
+        "store-bin-ok"
+    );
 
     let guarded = run_with_env(
         &project,
@@ -270,7 +281,10 @@ pub(crate) fn test_pnpm_store(
         Some(0),
     );
     let bin_out = run_with_env(&project, &[bin_path.to_str().unwrap()], &env_map, Some(0));
-    assert_eq!(String::from_utf8_lossy(&bin_out.stdout).trim(), "store-bin-ok");
+    assert_eq!(
+        String::from_utf8_lossy(&bin_out.stdout).trim(),
+        "store-bin-ok"
+    );
 
     let denied_add = run_with_env(
         &project,
@@ -543,13 +557,7 @@ pub(crate) fn test_native_isolated_native_roundtrip(
             panic!("unsupported manager: {manager}");
         };
         (
-            proj,
-            local_tool,
-            local_env,
-            lock_name,
-            lock_cmd,
-            frozen_cmd,
-            tracked,
+            proj, local_tool, local_env, lock_name, lock_cmd, frozen_cmd, tracked,
         )
     };
 
@@ -558,28 +566,13 @@ pub(crate) fn test_native_isolated_native_roundtrip(
         run_with_env(proj, &refs, run_env, Some(0))
     };
 
-    let verify_installed =
-        |proj: &Path, local_tool: &Path, run_env: &BTreeMap<String, String>| {
-            let lt_s = local_tool.to_str().unwrap();
-            if yarn_pnp {
-                run_with_env(
-                    proj,
-                    &[
-                        lt_s,
-                        "node",
-                        "-e",
-                        "const d = require('roundtrip-dep'); if (!d.ok || d.version !== '1.0.0') process.exit(1);",
-                    ],
-                    run_env,
-                    Some(0),
-                );
-                let out = run_with_env(proj, &[lt_s, "roundtrip-cli"], run_env, Some(0));
-                assert!(String::from_utf8_lossy(&out.stdout).contains("roundtrip-ok"));
-                return;
-            }
+    let verify_installed = |proj: &Path, local_tool: &Path, run_env: &BTreeMap<String, String>| {
+        let lt_s = local_tool.to_str().unwrap();
+        if yarn_pnp {
             run_with_env(
                 proj,
                 &[
+                    lt_s,
                     "node",
                     "-e",
                     "const d = require('roundtrip-dep'); if (!d.ok || d.version !== '1.0.0') process.exit(1);",
@@ -587,10 +580,24 @@ pub(crate) fn test_native_isolated_native_roundtrip(
                 run_env,
                 Some(0),
             );
-            let cli_bin = proj.join("node_modules/.bin/roundtrip-cli");
-            let out = run_with_env(proj, &[cli_bin.to_str().unwrap()], run_env, Some(0));
-            assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "roundtrip-ok");
-        };
+            let out = run_with_env(proj, &[lt_s, "roundtrip-cli"], run_env, Some(0));
+            assert!(String::from_utf8_lossy(&out.stdout).contains("roundtrip-ok"));
+            return;
+        }
+        run_with_env(
+            proj,
+            &[
+                "node",
+                "-e",
+                "const d = require('roundtrip-dep'); if (!d.ok || d.version !== '1.0.0') process.exit(1);",
+            ],
+            run_env,
+            Some(0),
+        );
+        let cli_bin = proj.join("node_modules/.bin/roundtrip-cli");
+        let out = run_with_env(proj, &[cli_bin.to_str().unwrap()], run_env, Some(0));
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "roundtrip-ok");
+    };
 
     let (seed, _, seed_env, lock_name, seed_lock_cmd, _, _) = prepare_project("seed");
     run_vec(&seed, &seed_lock_cmd, &seed_env);

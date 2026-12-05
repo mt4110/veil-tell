@@ -422,7 +422,13 @@ where
         return response(&mut stream, "403 Forbidden").await;
     }
     let suspicion = (state.mode == Mode::Observe)
-        .then(|| state.hostname_guard.lock().unwrap().inspect(&exchange.event.host))
+        .then(|| {
+            state
+                .hostname_guard
+                .lock()
+                .unwrap()
+                .inspect(&exchange.event.host)
+        })
         .flatten();
     if let Some(suspicion) = suspicion {
         exchange.event.suspicious_name = Some(suspicion.as_str());
@@ -486,7 +492,14 @@ where
     let (mut from_upstream, mut to_upstream) = upstream.split();
     let activity = state.shared_read_idle.map(TunnelActivity::new);
     let event = &mut exchange.event;
-    let Some(initial_client_bytes) = crate::infrastructure::tls_sni::inspect_and_apply(&mut incoming, &bytes[consumed..], event, state.deny_sni_mismatch).await? else {
+    let Some(initial_client_bytes) = crate::infrastructure::tls_sni::inspect_and_apply(
+        &mut incoming,
+        &bytes[consumed..],
+        event,
+        state.deny_sni_mismatch,
+    )
+    .await?
+    else {
         return Ok(());
     };
     let result = tokio::try_join!(

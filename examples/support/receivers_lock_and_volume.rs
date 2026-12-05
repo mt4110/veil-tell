@@ -37,8 +37,7 @@ fn lockfile_destination_diff(cli: &Path, project: &Path, evidence: &Path, mut ru
     fs::write(&main_pkg, manifest.to_string()).unwrap();
 
     let original_post = demo.join("postinstall/package.json");
-    let active: Value =
-        serde_json::from_str(&fs::read_to_string(&original_post).unwrap()).unwrap();
+    let active: Value = serde_json::from_str(&fs::read_to_string(&original_post).unwrap()).unwrap();
     let mut old = active.clone();
     old["version"] = json!("0.9.0");
     old["scripts"] = json!({});
@@ -129,10 +128,7 @@ fn lockfile_destination_diff(cli: &Path, project: &Path, evidence: &Path, mut ru
         );
         assert_eq!(d["comparison"]["lockfile_evidence"][0]["status"], status);
         let err = String::from_utf8_lossy(&res.stderr);
-        println!(
-            "{}",
-            err.lines().find(|l| l.contains("←")).unwrap().trim()
-        );
+        println!("{}", err.lines().find(|l| l.contains("←")).unwrap().trim());
     };
 
     compare(&baseline, "updated", "corroborated");
@@ -239,10 +235,7 @@ fn cargo_destination_diff(cli: &Path, project: &Path, evidence: &Path) {
         "unchanged"
     );
     let err = String::from_utf8_lossy(&result.stderr);
-    println!(
-        "{}",
-        err.lines().find(|l| l.contains("←")).unwrap().trim()
-    );
+    println!("{}", err.lines().find(|l| l.contains("←")).unwrap().trim());
 
     let warm = evidence.join("cargo-warm.json");
     run_with_env(
@@ -556,11 +549,7 @@ pub(crate) fn volume_test(
         ),
         (
             "upstream-train",
-            vec![
-                "observe".into(),
-                "--baseline-out".into(),
-                up_base_s.clone(),
-            ],
+            vec!["observe".into(), "--baseline-out".into(), up_base_s.clone()],
             4096,
             4096,
             0,
@@ -610,11 +599,7 @@ pub(crate) fn volume_test(
         cases.extend([
             (
                 "install-train",
-                vec![
-                    "observe".into(),
-                    "--baseline-out".into(),
-                    inst_base.clone(),
-                ],
+                vec!["observe".into(), "--baseline-out".into(), inst_base.clone()],
                 4096,
                 4096,
                 0,
@@ -704,11 +689,7 @@ pub(crate) fn volume_test(
         if arguments[0] != "ci" {
             full_args.extend(["--backend".into(), "isolated".into()]);
         }
-        full_args.extend([
-            "--report".into(),
-            report.display().to_string(),
-            "--".into(),
-        ]);
+        full_args.extend(["--report".into(), report.display().to_string(), "--".into()]);
         full_args.extend(cmd_tail);
 
         let mut run_env = env_map.clone();
@@ -794,9 +775,7 @@ pub(crate) fn volume_test(
             assert!(
                 summary.contains("Volume limit cut") && summary.contains("bytes 131072/262144")
             );
-            assert!(
-                summary.contains("veil-volume-fixture@1.2.3") && summary.contains("切断")
-            );
+            assert!(summary.contains("veil-volume-fixture@1.2.3") && summary.contains("切断"));
         }
         println!(
             "receiver case=volume-{name} os={} bytes={expected} child=0 exit={code}",

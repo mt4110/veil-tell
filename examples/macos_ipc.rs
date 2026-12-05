@@ -236,7 +236,10 @@ fn main() {
         .lines()
         .map(str::to_string)
         .collect();
-    assert_eq!(mach_tokens, vec!["mach-control-before", "mach-control-after"]);
+    assert_eq!(
+        mach_tokens,
+        vec!["mach-control-before", "mach-control-after"]
+    );
     assert_eq!(xpc_tokens, vec!["xpc-control-before", "xpc-control-after"]);
     assert_eq!(tcp_tokens, xpc_tokens);
 
@@ -274,7 +277,10 @@ fn main() {
         .unwrap();
         assert_eq!(report["backend"], "isolated");
         assert_eq!(report["isolation"], "unconfirmed");
-        assert_eq!(report["child_status"], json!({"exit_code": code, "signal": null}));
+        assert_eq!(
+            report["child_status"],
+            json!({"exit_code": code, "signal": null})
+        );
         assert_eq!(
             report["run_status"],
             json!({"exit_code": code, "reason": "child_failed"})

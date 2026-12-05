@@ -480,7 +480,11 @@ mod tests {
         let diff_tamper = base.compare(&tampered).unwrap();
         let ev_tamper = diff_tamper.label(Some(&pkg_v1), &tampered).unwrap();
         assert_eq!(ev_tamper.status, "corroborated");
-        assert!(ev_tamper.label.contains("1.0.0 integrity changed"), "{}", ev_tamper.label);
+        assert!(
+            ev_tamper.label.contains("1.0.0 integrity changed"),
+            "{}",
+            ev_tamper.label
+        );
 
         // 3. Missing package in current lockfile -> None
         let missing = Summary {
@@ -514,7 +518,11 @@ mod tests {
             ]),
         };
         let diff_ambig = base.compare(&multi_same_ver_diff_integrity).unwrap();
-        assert!(diff_ambig.label(Some(&pkg_v1), &multi_same_ver_diff_integrity).is_none());
+        assert!(
+            diff_ambig
+                .label(Some(&pkg_v1), &multi_same_ver_diff_integrity)
+                .is_none()
+        );
 
         // 5. pnpm v9 boundaries (valid vs unsupported v6)
         let pnpm_v9 = serde_yaml_ng::from_str(

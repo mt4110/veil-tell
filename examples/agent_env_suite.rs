@@ -261,19 +261,14 @@ pub fn trial(fixture: &Path, node_root: &Path, cache: bool) {
         }
         let out = child.wait_with_output().unwrap();
         if let Some(code) = expected {
-            assert_eq!(
-                out.status.code(),
-                Some(code),
-            );
+            assert_eq!(out.status.code(), Some(code),);
         }
         out
     };
 
     let fixture_str = fixture.to_str().unwrap();
-    let setup = String::from_utf8(
-        run_cmd(&[fixture_str, "agent-env"], Some(0), None, None).stdout,
-    )
-    .unwrap();
+    let setup = String::from_utf8(run_cmd(&[fixture_str, "agent-env"], Some(0), None, None).stdout)
+        .unwrap();
 
     let shell = |args: &[&str],
                  expected: Option<i32>,
@@ -477,9 +472,12 @@ pub fn trial(fixture: &Path, node_root: &Path, cache: bool) {
             String::from_utf8_lossy(&out.stderr)
         );
         let mut rem = Vec::new();
-         (&stream_check).read_to_end(&mut rem).unwrap();
+        (&stream_check).read_to_end(&mut rem).unwrap();
         assert_eq!(rem, b"aining input\n");
-        assert_eq!(fs::read(&source_input).unwrap(), b"prefix:remaining input\n");
+        assert_eq!(
+            fs::read(&source_input).unwrap(),
+            b"prefix:remaining input\n"
+        );
     }
 
     {
@@ -506,7 +504,11 @@ pub fn trial(fixture: &Path, node_root: &Path, cache: bool) {
         );
     }
     assert_eq!(count_from_stdin(), start_cnt + 3);
-    assert!(!fs::read_to_string(&log_path).unwrap().contains("/from-stdin"));
+    assert!(
+        !fs::read_to_string(&log_path)
+            .unwrap()
+            .contains("/from-stdin")
+    );
 
     run_cmd(
         &[
@@ -563,7 +565,15 @@ pub fn trial(fixture: &Path, node_root: &Path, cache: bool) {
     fs::write(&expired, "{}\n").unwrap();
     fs::write(&unrelated, "keep").unwrap();
     run_cmd(
-        &[fixture_str, "--log", "observe", "--report", ca_str, "--", "true"],
+        &[
+            fixture_str,
+            "--log",
+            "observe",
+            "--report",
+            ca_str,
+            "--",
+            "true",
+        ],
         Some(125),
         None,
         None,
