@@ -80,7 +80,7 @@ veil-tell npm install
 veil-tell ci -- npm ci
 ```
 
-GitHub Actions で依存更新を検査する場合は、[npm 用テンプレート](examples/github-actions/veil-tell-npm.yml) を自分のリポジトリの `.github/workflows/veil-tell-npm.yml` にコピーします。既定ブランチで **Check npm destinations** を手動実行し、成果物の `npm.json` をレビューして `.veil-tell/npm.json` としてコミットします。次の依存更新 PR から、変更前の基準で `npm ci` を検査します。GitHub 上での導入にローカルの veil-tell は不要です。 [導入手順](docs/runbook.md#10-npm-の依存更新-pr-に導入する)
+GitHub Actions で依存更新を検査する場合は、[npm 用テンプレート](examples/github-actions/veil-tell-npm.yml) を自分のリポジトリの `.github/workflows/veil-tell-npm.yml` にコピーします。既定ブランチで **Check npm destinations** を手動実行し、成果物の `npm.json` をレビューして `.veil-tell/npm.json` としてコミットします。次の依存更新 PR から、変更前の基準で `npm ci` を検査します。GitHub 上での導入にローカルの veil-tell やランナー側の `cargo` は不要です（Action は `SHA256SUMS` と `cosign verify-blob` による署名検証を通過したビルド済みバイナリだけを実行します。`tests/action_verify.sh` のローカル模擬環境で検証済みで、v0.7.0 公開リリースでの実測はリリース後に確認します）。 [導入手順](docs/runbook.md#10-npm-の依存更新-pr-に導入する)
 
 ### CI で新しい宛先が見つかったら
 

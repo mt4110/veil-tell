@@ -1,6 +1,9 @@
 name: Check outbound destinations with veil-tell
 description: Compare isolated outbound activity against a reviewed baseline
 inputs:
+  version:
+    description: Release tag to download and verify (defaults to Action tag, or v0.7.0)
+    default: ''
   baseline:
     description: Repository-relative baseline path
     default: .veil-tell/npm.json
@@ -27,51 +30,33 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
         package-manager-cache: false
+    - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
     - name: Install veil-tell
       id: install
       shell: bash
       env:
-        GH_TOKEN: ${{ github.token }}
+        INPUT_VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
-        case "$(uname -s)/$(uname -m)" in
-          Darwin/arm64) platform=macos-arm64 ;;
-          Linux/aarch64) platform=linux-aarch64-gnu ;;
-          Linux/x86_64) platform=linux-x86_64-gnu ;;
-          *) echo 'No release binary for this runner.' >&2; exit 125 ;;
-        esac
-        version=0.6.0
-        archive="veil-tell-$version-$platform.tar.gz"
-        install_dir="$RUNNER_TEMP/veil-tell"
-        mkdir -p "$install_dir/bin"
-        cd "$install_dir"
-        curl --fail --silent --show-error --location \
-          "https://github.com/mt4110/veil-tell/releases/download/v$version/$archive" -o "$archive"
-        gh attestation verify "$archive" --repo mt4110/veil-tell \
-          --signer-workflow mt4110/veil-tell/.github/workflows/release-build.yml \
-          --source-ref "refs/tags/v$version" --deny-self-hosted-runners
-        tar -xzf "$archive"
-        install -m 755 "veil-tell-$version-$platform/veil-tell" bin/veil-tell
-        if command -v sha256sum >/dev/null 2>&1; then
-          bin_sha=$(sha256sum bin/veil-tell | awk '{print $1}')
-        else
-          bin_sha=$(shasum -a 256 bin/veil-tell | awk '{print $1}')
+        tag="$INPUT_VERSION"
+        if [[ -z "$tag" ]]; then
+          if [[ "${GITHUB_ACTION_REF:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tag="$GITHUB_ACTION_REF"
+          else
+            tag="v0.7.0"
+          fi
         fi
-        bin_ver=$(bin/veil-tell --version 2>/dev/null || echo "$version")
+        install_dir="$RUNNER_TEMP/veil-tell"
+        "$GITHUB_ACTION_PATH/scripts/install-release.sh" \
+          --version "$tag" \
+          --install-dir "$install_dir"
+        bin_sha=$(cat "$install_dir/bin/veil-tell.sha256")
+        bin_ver=$(cat "$install_dir/bin/veil-tell.version")
         action_sha=$(git -C "$GITHUB_ACTION_PATH" rev-parse HEAD 2>/dev/null || echo "${GITHUB_ACTION_REF:-unknown}")
         printf 'binary_version=%s\n' "$bin_ver" >> "$GITHUB_OUTPUT"
         printf 'binary_sha256=%s\n' "$bin_sha" >> "$GITHUB_OUTPUT"
         printf 'action_ref=%s\n' "${GITHUB_ACTION_REF:-unknown}" >> "$GITHUB_OUTPUT"
         printf 'action_sha=%s\n' "$action_sha" >> "$GITHUB_OUTPUT"
-    - name: Build report renderer
-      shell: bash
-      run: |
-        set -euo pipefail
-        cd "$RUNNER_TEMP/veil-tell"
-        # The pinned v0.6.0 scanner predates the summary subcommand.
-        cargo build --locked --manifest-path "$GITHUB_ACTION_PATH/Cargo.toml" \
-          --target-dir "$PWD/summary-build" --bin veil-tell
-        install -m 755 "$PWD/summary-build/debug/veil-tell" bin/veil-tell-summary
     - name: Compare outbound destinations
       id: check
       shell: bash
@@ -88,13 +73,12 @@ runs:
         state=$(mktemp -d "$RUNNER_TEMP/veil-tell-state.XXXXXX")
         report_path="$state/report.json"
         cli="$RUNNER_TEMP/veil-tell/bin/veil-tell"
-        summary_cli="$RUNNER_TEMP/veil-tell/bin/veil-tell-summary"
         printf 'report=%s\n' "$report_path" >> "$GITHUB_OUTPUT"
 
         fail_before_run() {
           local message="$1"
           echo "$message" >&2
-          "$summary_cli" summary "$report_path" \
+          "$cli" summary "$report_path" \
             --github-output "$GITHUB_OUTPUT" \
             --missing-reason "$message" >> "$GITHUB_STEP_SUMMARY" || true
           printf 'status=125\n' >> "$GITHUB_OUTPUT"
@@ -133,14 +117,9 @@ runs:
           export PATH="$runtime/bin:$PATH"
         fi
         status=0
-        if [[ "$VEIL_COMMAND" =~ ^(npm|pnpm|yarn|bun|cargo)([[:space:]][a-zA-Z0-9_./=:-]+)+$ ]]; then
-          read -r -a argv <<< "$VEIL_COMMAND"
-          "$cli" ci --baseline "$state/baseline.json" --report "$report_path" -- "${argv[@]}" || status=$?
-        else
-          "$cli" ci --attribute-npm --baseline "$state/baseline.json" \
-            --report "$report_path" -- /bin/sh -ec "$VEIL_COMMAND" || status=$?
-        fi
-        "$summary_cli" summary "$report_path" \
+        "$GITHUB_ACTION_PATH/scripts/dispatch-command.sh" \
+          "$cli" "$state/baseline.json" "$report_path" "$VEIL_COMMAND" || status=$?
+        "$cli" summary "$report_path" \
           --github-output "$GITHUB_OUTPUT" \
           --missing-reason "veil-tell exited with status $status without writing report.json." \
           >> "$GITHUB_STEP_SUMMARY" ||
@@ -157,5 +136,5 @@ runs:
       run: |
         set -euo pipefail
         comment=$(mktemp "$RUNNER_TEMP/veil-tell-comment.XXXXXX")
-        "$RUNNER_TEMP/veil-tell/bin/veil-tell-summary" summary "$VEIL_REPORT" > "$comment"
+        "$RUNNER_TEMP/veil-tell/bin/veil-tell" summary "$VEIL_REPORT" > "$comment"
         gh pr comment "$VEIL_PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$comment"

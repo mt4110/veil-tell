@@ -17,7 +17,7 @@ env:
   # Match the Node.js version used by your existing npm CI.
   NODE_VERSION: '26.13.0'
   # Keep manual baseline recording and PR checks on the same veil-tell release.
-  VEIL_TELL_VERSION: '0.6.0'
+  VEIL_TELL_VERSION: '0.7.0'
 
 jobs:
   npm-destinations:

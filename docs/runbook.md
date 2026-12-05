@@ -192,9 +192,11 @@ PY
 
 ### GitHub Actions の配布物と来歴を確認する
 
-[配布ビルドのワークフロー](../.github/workflows/release-build.yml) は Cargo のバージョンと一致する `vMAJOR.MINOR.PATCH` タグを push すると起動します。macOS arm64、Linux aarch64、Linux x86_64 の各ジョブはアーカイブと実行ファイルに来歴証明を作成します。集約ジョブは SHA-256 を再照合し、`SHA256SUMS` を Cosign で署名・検証します。
+[配布ビルドのワークフロー](../.github/workflows/release-build.yml) は Cargo のバージョンと一致する `vMAJOR.MINOR.PATCH` タグを push すると起動します。macOS arm64、Linux aarch64、Linux x86_64 の各ジョブはアーカイブと実行ファイルに来歴証明を作成します。集約ジョブは SHA-256 を再照合し、`SHA256SUMS` および各 `.tar.gz` アーカイブを Cosign で署名・検証したうえで、`v*` タグの GitHub Release に添付します。
 
-リリースを準備する際は、成功した Actions 実行から `veil-tell-distribution` をダウンロードします。アーカイブ3件、`SHA256SUMS`、`SHA256SUMS.sig`（Base64 の分離署名）、`SHA256SUMS.sigstore.json`（署名と検証用の証明書などを含むバンドル）をリリースのアセットに添付します。
+複合 Action（`action.yml`）は GitHub Release から OS/アーキテクチャ対応のビルド済みバイナリを取得し、`SHA256SUMS` の照合・`cosign verify-blob` 署名検証・`veil-tell --version` 一致のすべてが通った場合だけ実行します（`cargo` は不要で、ソースビルドへのフォールバックもしません。検証フローは `tests/action_verify.sh` のローカル模擬環境で確認済みで、v0.7.0 タグの公開リリース自体は未実施です）。
+
+リリース資産を手動で確認する際は、成功した Actions 実行から `veil-tell-distribution` または GitHub Release のアセットをダウンロードします。アーカイブ3件、各 `.tar.gz.sigstore.json`、`SHA256SUMS`、`SHA256SUMS.sig`（Base64 の分離署名）、`SHA256SUMS.sigstore.json`（署名と検証用の証明書などを含むバンドル）が含まれます。
 
 ```sh
 gh run download RUN_ID --repo mt4110/veil-tell --name veil-tell-distribution
