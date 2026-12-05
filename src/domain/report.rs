@@ -17,6 +17,13 @@ pub struct Attempted {
     pub attribution: attribution::Sources,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NssAttempt {
+    pub host: String,
+    pub attempts: u64,
+}
+
 #[derive(Clone, Serialize)]
 pub struct Destination {
     pub host: String,
@@ -180,6 +187,8 @@ pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attempted: Option<Vec<Attempted>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub nss_attempts: Option<Vec<NssAttempt>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub comparison: Option<Box<crate::baseline::Comparison>>,
 }
 
@@ -189,6 +198,20 @@ pub struct Coverage {
     pub direct_attempt_destinations: &'static str,
     pub dns_attempts: &'static str,
     pub proxy_capture: &'static str,
+}
+
+impl Coverage {
+    pub fn dns_value(nss_active: bool, hook_active: bool, reason: &str) -> &'static str {
+        if !nss_active && !hook_active {
+            "not_observed"
+        } else if reason == "incomplete_capture" {
+            "incomplete"
+        } else if nss_active {
+            "glibc_nss"
+        } else {
+            "node_dns_lookup_hook"
+        }
+    }
 }
 
 #[derive(Serialize)]

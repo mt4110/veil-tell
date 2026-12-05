@@ -182,6 +182,13 @@ fn extract_json_evidence(spec: &CaseSpec) -> Vec<String> {
     {
         found.push("direct_attempts".into());
     }
+    if val
+        .get("nss_attempts")
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty())
+    {
+        found.push("nss_attempts".into());
+    }
     if let Some(obs) = val.get("sampled_observations") {
         if obs
             .get("proxy_env_missing")

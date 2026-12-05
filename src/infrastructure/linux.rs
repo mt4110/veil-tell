@@ -93,6 +93,8 @@ pub async fn prepare(
     let capture_path = temporary.path().join("capture.sock");
     let capture = std::os::unix::net::UnixDatagram::bind(&capture_path)?;
     capture.set_nonblocking(true)?;
+    let nss = crate::infrastructure::linux_nss::prepare_sensor(config.dns_sensor, temporary.path())
+        .await?;
     let mut launch = Command::new(bwrap);
     launch.env_clear().args([
         "--unshare-user",
@@ -280,6 +282,9 @@ pub async fn prepare(
         supervise_stdio(&mut launch);
         stdin::FileInput::prepare(&mut launch, config.stdin, temporary.path())?
     };
+    if let Some((prep, _)) = &nss {
+        prep.apply_bwrap_args(&mut launch);
+    }
     launch
         .arg("--ro-bind")
         .arg(capture_path)
@@ -301,6 +306,7 @@ pub async fn prepare(
         command: launch,
         temporary: Some(temporary),
         capture: Some(capture),
+        nss: nss.map(|(_, server)| server),
         npm_wrapper: None,
     })
 }
@@ -311,6 +317,7 @@ pub async fn inside(secret: &str, args: &[OsString]) -> Result<u8> {
         return Err(io::Error::last_os_error().into());
     }
     let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let nss_listener = crate::infrastructure::linux_nss::bind_inside_relay().await?;
     let ready = timeout(Duration::from_secs(3), UnixStream::connect(RELAY_SOCKET)).await??;
     drop(ready);
     let mut command = Command::new(&args[0]);
@@ -399,6 +406,7 @@ pub async fn inside(secret: &str, args: &[OsString]) -> Result<u8> {
     }
     let (mut child, capture) = notify::spawn(command)?;
     let mut tunnels = JoinSet::new();
+    let mut nss_tunnels = JoinSet::new();
     let result = loop {
         tokio::select! {
             status = child.wait() => break status.map(shell_exit),
@@ -407,6 +415,7 @@ pub async fn inside(secret: &str, args: &[OsString]) -> Result<u8> {
                     break Err(io::Error::other("lost the host proxy"));
                 }
             }
+            _ = nss_tunnels.join_next(), if !nss_tunnels.is_empty() => {}
             stream = listener.accept() => {
                 let (mut stream, _) = stream?;
                 if tunnels.len() >= 128 {
@@ -421,9 +430,20 @@ pub async fn inside(secret: &str, args: &[OsString]) -> Result<u8> {
                     }
                 });
             }
+            nss_stream = async {
+                match &nss_listener {
+                    Some(l) => l.accept().await,
+                    None => std::future::pending().await,
+                }
+            } => {
+                if let Ok((stream, _)) = nss_stream && nss_tunnels.len() < 32 {
+                    nss_tunnels.spawn(crate::infrastructure::linux_nss::forward_inside_connection(stream));
+                }
+            }
         }
     };
     drop(listener);
+    drop(nss_listener);
     let drained = timeout(Duration::from_millis(150), async {
         while let Some(finished) = tunnels.join_next().await {
             if !matches!(finished, Ok(true)) {
@@ -434,6 +454,11 @@ pub async fn inside(secret: &str, args: &[OsString]) -> Result<u8> {
     })
     .await;
     tunnels.shutdown().await;
+    let _ = timeout(Duration::from_millis(150), async {
+        while nss_tunnels.join_next().await.is_some() {}
+    })
+    .await;
+    nss_tunnels.shutdown().await;
     if let Ok(result) = drained {
         result?;
     }

@@ -10,6 +10,7 @@
 - Add `agent --isolated` with `--agent-profile codex|claude|cursor|antigravity` (plus user config profiles under `XDG_CONFIG_HOME`), `--policy` / `--emit-policy` support, PTY bridge (`pty_bridge`) preserving Linux `--new-session` TIOCSTI isolation for TUI agents, and strict exit `125` on isolation setup failure.
 - Update `README.md`, `README_EN.md`, and `docs/roadmap-to-1.0.md` references from removed Python test scripts to the current Rust suites under `examples/` and layered paths under `src/`.
 - Add a zero-Python Rust closed-environment verification harness under `experiments/bypass-matrix/` (multi-protocol sink with RFC 1035 DNS wire parser and TLS ClientHello SNI/ALPN/ECH inspector, probes, and 3-way judge across 16 matrix rows) and optional out-of-band firewall helpers under `experiments/sudo-tier/` (`linux-nft.sh` and `macos-pf.sh`).
+- Integrate Linux glibc NSS hostname lookup observation (`--dns-sensor off|auto|required`, default `auto`): bind a built-in `libnss_hesiod.so.2` and custom `/etc/nsswitch.conf` (`hosts: hesiod`) in bubblewrap without privileges or `LD_LIBRARY_PATH` (works under `env -i`), record lookups into `Report.nss_attempts` (`coverage.dns_attempts = "glibc_nss"`, keeping `attempted` and `baseline` v1 compatibility) with immediate local `NOTFOUND` replies and bounds enforcement (253B / 1,024 distinct / 16,384 attempts -> `incomplete_capture`, exit `125`), and surface NSS findings in `log` and `summary` while documenting non-NSS paths (pure Go `CGO_ENABLED=0` / static binaries) as outside `nss_attempts`.
 
 ## 0.6.0
 

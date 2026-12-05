@@ -26,6 +26,23 @@ macOS 27.2 で、隔離した curl は exit 6、プロキシを無効にした P
 
 Python の `sitecustomize` は当該ランタイムの起動条件に依存する。Go の `GODEBUG=netdns` はリゾルバの選択・診断を変えるための指定で、共通の観測受付にはならない。curl の `--resolve` は静的に与えた名前を使う機能。これらを共通の遮断・記録機構には採用せず、JSON は観測した範囲を示す。
 
+## Linux の glibc NSS 観測（`nss_attempts`）
+
+Ubuntu 26.04.1 LTS の標準 bubblewrap では UDP/TCP 53 番の非特権 bind が AppArmor により拒否されるため、Linux 隔離では `hosts: hesiod` を指定した一時 `/etc/nsswitch.conf` と内蔵 `libnss_hesiod.so.2` を既存パスへ `--ro-bind` して glibc NSS 経由の名前解決を観測します。特権や `LD_LIBRARY_PATH` に依存せず、`/usr/bin/env -i` 下でも動作します。
+
+- **CLI オプション**: `--dns-sensor off|auto|required`（既定は `auto`）。`observe`、`restrict`、`ci`、`agent` で指定できます。`off` は Node.js フックのみに戻し、`required` は Linux 隔離および対象ライブラリの準備ができない場合に子プロセスを起動せず終了コード `125` を返します。
+- **転送なしの応答**: `_nss_hesiod_gethostbyname{4,3,2,}_r` は専用ネットワーク名前空間内のループバックリレー経由でホスト側の非特権 UNIX ソケットへ名前を記録し、外部・ホスト DNS へは一切転送せず即座に `NSS_STATUS_NOTFOUND`（`ENOENT` / `HOST_NOT_FOUND`）を返します。
+- **JSON 形式と既存互換**: 既存の `baseline` v1 比較と `attempted`（Node.js フック由来）の契約を維持するため、glibc NSS で観測した試行は `Report.nss_attempts`（`[{ "host": ..., "attempts": ... }]`）へ分離して記録し、`coverage.dns_attempts` は `"glibc_nss"` になります。上限（正規化ホスト名 253 バイト・異なる名前 1,024 件・総試行 16,384 回）を超過すると `coverage.dns_attempts = "incomplete"` と終了コード `125`（`incomplete_capture`）を返します。
+- **観測範囲の境界**: Ubuntu 26.04.1 LTS x86_64（kernel 7.0.0-44-generic / glibc 2.43 / `/usr/bin/bwrap` 0.11.1）での実測は以下のとおりです。
+
+| クライアント / 条件 | `coverage.dns_attempts` | `nss_attempts` | `direct_attempts` | 備考 |
+| --- | --- | --- | --- | --- |
+| `/usr/bin/env -i ... curl --noproxy '*'` | `glibc_nss` | ホスト名を記録（`×1`） | `[]` | `NSS_STATUS_NOTFOUND` で即終了（exit 6） |
+| `/usr/bin/env -i ... getent hosts` | `glibc_nss` | ホスト名を記録（`×2`） | `[]` | AAAA/A 両問い合わせを記録（exit 2） |
+| `CGO_ENABLED=0` Go `net.LookupHost` | `glibc_nss` | `[]`（対象外） | `127.0.0.1:53`, `[::1]:53` | pure Go は NSS を経由せず seccomp が直接遮断 |
+| `--dns-sensor off` で `curl` | `node_dns_lookup_hook` | 省略 | `127.0.0.1:53` | 従来どおり直接 `:53` 試行として捕捉 |
+| 254 バイト超ホスト名 / 非隔離 `required` | `incomplete` / `not_observed` | `[]` / 省略 | `[]` / 省略 | 終了コード `125`（`incomplete_capture` / セットアップ失敗） |
+
 ## CONNECT ホスト名の解決前検査
 
 `observe` / `agent` モードでは、未知ホスト名を解決（または上流プロキシへ中継）する直前に、長大ラベル・hex/base32 等の高エントロピーラベル・同一親ドメイン配下のサブドメイン急増を検査し、該当した場合は `suspicious_name` を記録する。`--no-resolve-suspicious` を指定すると解決前に `403 Forbidden` を返して DNS への流出を防ぐ（`restrict` / `ci` では許可リスト外の未知ドメインをそもそも解決しない）。

@@ -327,6 +327,7 @@ impl Runner<'_> {
             strict_coverage: false,
             no_resolve_suspicious: false,
             deny_sni_mismatch: false,
+            dns_sensor: crate::domain::attribution_model::DnsSensor::Off,
         };
         let execution = Execution {
             cwd: project.path(),

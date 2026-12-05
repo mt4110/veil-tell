@@ -386,7 +386,7 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
         let attr_short = format_attribution_short(&entry.attribution);
         let traffic_short = if entry.kind == "Direct IP" {
             format!("{} 回", entry.attempts)
-        } else if entry.kind == "Attempted DNS" {
+        } else if entry.kind.starts_with("Attempted DNS") {
             format!("試行 {} 回", entry.attempts)
         } else {
             format!("転送 {}", format_bytes(entry.sent_bytes))
@@ -524,7 +524,7 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
                     .get(&(host_only, port_val, canonical_json_key(source)))
                     .cloned()
                     .unwrap_or_else(|| matching_lock_change(changes, package))
-            } else if entry.kind == "Attempted DNS" {
+            } else if entry.kind.starts_with("Attempted DNS") {
                 evidence
                     .get(&(host_only, None, canonical_json_key(source)))
                     .cloned()

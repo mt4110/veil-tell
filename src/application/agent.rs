@@ -1,3 +1,4 @@
+use crate::domain::attribution_model::DnsSensor;
 use crate::{
     Backend, Coverage, FixtureResolver, Mode, Report, Result, RunSignals, RunStatus, SETUP_FAILURE,
     credential, error, isolation, proxy, session, upstream::Upstream,
@@ -43,6 +44,7 @@ struct AgentCli<'a> {
     no_resolve_suspicious: bool,
     deny_sni_mismatch: bool,
     shim_runtimes: bool,
+    dns_sensor: DnsSensor,
     program: &'a OsString,
     rest: &'a [OsString],
 }
@@ -56,6 +58,7 @@ fn parse_args(args: &[OsString]) -> Result<AgentCli<'_>> {
     let mut no_resolve_suspicious = false;
     let mut deny_sni_mismatch = false;
     let mut shim_runtimes = false;
+    let mut dns_sensor = None;
     let mut i = 0;
     while let Some(arg) = args.get(i).and_then(|s| s.to_str()) {
         match arg {
@@ -101,6 +104,11 @@ fn parse_args(args: &[OsString]) -> Result<AgentCli<'_>> {
                 shim_runtimes = true;
                 i += 1;
             }
+            "--dns-sensor" if dns_sensor.is_none() => {
+                let val = args.get(i + 1).and_then(|s| s.to_str());
+                dns_sensor = Some(DnsSensor::parse_flag(val)?);
+                i += 2;
+            }
             "--" => {
                 let Some(program) = args.get(i + 1) else {
                     break;
@@ -121,6 +129,7 @@ fn parse_args(args: &[OsString]) -> Result<AgentCli<'_>> {
                         no_resolve_suspicious,
                         deny_sni_mismatch,
                         shim_runtimes,
+                        dns_sensor: dns_sensor.unwrap_or(DnsSensor::Auto),
                         program,
                         rest: &args[i + 2..],
                     });
@@ -131,7 +140,7 @@ fn parse_args(args: &[OsString]) -> Result<AgentCli<'_>> {
         }
     }
     Err(error(
-        "usage: veil-tell agent [--isolated] [--agent-profile NAME] [--policy FILE | --emit-policy FILE] [--strict-coverage] [--no-resolve-suspicious] [--deny-sni-mismatch] [--shim-runtimes] -- COMMAND [ARG...]",
+        "usage: veil-tell agent [--isolated] [--agent-profile NAME] [--policy FILE | --emit-policy FILE] [--strict-coverage] [--dns-sensor off|auto|required] [--no-resolve-suspicious] [--deny-sni-mismatch] [--shim-runtimes] -- COMMAND [ARG...]",
     ))
 }
 
@@ -154,6 +163,7 @@ pub(crate) async fn run(args: &[OsString], fixture: Option<FixtureResolver>) -> 
                 no_resolve_suspicious: parsed.no_resolve_suspicious,
                 deny_sni_mismatch: parsed.deny_sni_mismatch,
                 shim_runtimes: parsed.shim_runtimes,
+                dns_sensor: parsed.dns_sensor,
             },
         )
         .await;
@@ -163,10 +173,18 @@ pub(crate) async fn run(args: &[OsString], fixture: Option<FixtureResolver>) -> 
         .file_name()
         .unwrap_or(parsed.program)
         .to_owned();
-    if parsed.strict_coverage {
-        eprintln!(
-            "veil-tell: strict coverage unmet in non-isolated agent mode (direct_attempt_destinations=not_observed) / 非隔離 agent モードでは直接通信が未観測のため --strict-coverage により終了します"
-        );
+    if parsed.strict_coverage || parsed.dns_sensor == DnsSensor::Required {
+        let reason = if parsed.strict_coverage {
+            eprintln!(
+                "veil-tell: strict coverage unmet in non-isolated agent mode (direct_attempt_destinations=not_observed) / 非隔離 agent モードでは直接通信が未観測のため --strict-coverage により終了します"
+            );
+            "strict_coverage_unmet"
+        } else {
+            eprintln!(
+                "veil-tell: --dns-sensor required requires --isolated on Linux / 非隔離 agent モードでは glibc NSS センサーが使えないため終了します"
+            );
+            "dns_sensor_unavailable"
+        };
         let report = Report {
             schema_version: 1,
             backend: Backend::Proxy,
@@ -182,13 +200,14 @@ pub(crate) async fn run(args: &[OsString], fixture: Option<FixtureResolver>) -> 
             child_status: None,
             run_status: RunStatus {
                 exit_code: SETUP_FAILURE,
-                reason: "strict_coverage_unmet",
+                reason,
             },
             destinations: Vec::new(),
             direct_attempts: None,
             sampled_observations: None,
             volume_anomalies: Vec::new(),
             attempted: None,
+            nss_attempts: None,
             comparison: None,
         };
         if let Err(e) = session::append(&cwd, &[name], Some(&report), true) {
@@ -380,6 +399,7 @@ async fn observe(
         sampled_observations,
         volume_anomalies: Vec::new(),
         attempted: None,
+        nss_attempts: None,
         comparison: None,
     })
 }
@@ -437,5 +457,32 @@ mod tests {
             .collect();
         let code = run(&args, None).await.unwrap();
         assert_eq!(code, SETUP_FAILURE);
+    }
+
+    #[tokio::test]
+    async fn agent_dns_sensor_required_exits_125_without_isolation() {
+        let args: Vec<OsString> = [
+            "--dns-sensor",
+            "required",
+            "--",
+            "/bin/echo",
+            "should-not-run",
+        ]
+        .into_iter()
+        .map(OsString::from)
+        .collect();
+        let code = run(&args, None).await.unwrap();
+        assert_eq!(code, SETUP_FAILURE);
+    }
+
+    #[test]
+    fn parse_args_accepts_dns_sensor_flag() {
+        let args: Vec<OsString> = ["--isolated", "--dns-sensor", "off", "--", "echo", "ok"]
+            .into_iter()
+            .map(OsString::from)
+            .collect();
+        let parsed = parse_args(&args).unwrap();
+        assert!(parsed.isolated);
+        assert_eq!(parsed.dns_sensor, DnsSensor::Off);
     }
 }

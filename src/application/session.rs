@@ -407,6 +407,9 @@ pub fn append(
     if let Some(fb) = report.and_then(|r| r.backend_fallback) {
         record["backend_fallback"] = fb.into();
     }
+    if report.is_some_and(|r| r.nss_attempts.is_some()) {
+        record["nss_attempts"] = json!([]);
+    }
     let mut length = serde_json::to_vec(&record)?.len();
     if length > LINE / 2 {
         record["argv"] = json!([scrub(&args[0].to_string_lossy()), "***"]);
@@ -447,6 +450,11 @@ pub fn append(
         }
         for d in report.direct_attempts.iter().flatten() {
             add("direct_attempts", serde_json::to_value(d)?)?;
+        }
+        if let Some(nss) = &report.nss_attempts {
+            for d in nss {
+                add("nss_attempts", serde_json::to_value(d)?)?;
+            }
         }
         if let Some(sampled) = &report.sampled_observations {
             let val = serde_json::to_value(sampled)?;
@@ -601,7 +609,12 @@ pub fn show(args: &[OsString]) -> Result<u8> {
                     );
                 }
             }
-            for key in ["destinations", "attempted", "direct_attempts"] {
+            for key in [
+                "destinations",
+                "attempted",
+                "nss_attempts",
+                "direct_attempts",
+            ] {
                 for d in r[key].as_array().into_iter().flatten() {
                     let host = d["host"].as_str().unwrap_or("");
                     let new = if d["new"] == true { " [new]" } else { "" };
@@ -612,6 +625,8 @@ pub fn show(args: &[OsString]) -> Result<u8> {
                             d["port"],
                             d["attempts"]
                         );
+                    } else if key == "nss_attempts" {
+                        println!("          ✗ {host}  NSS DNS ×{}", d["attempts"]);
                     } else if key == "attempted" {
                         println!("          ✗ {host}  DNS ×{}{new}", d["attempts"]);
                     } else {

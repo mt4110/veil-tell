@@ -3,22 +3,22 @@ use std::ffi::OsString;
 
 pub const USAGE: &str = "\
 Usage:
-  veil-tell observe [--backend proxy|isolated] [--strict-coverage] [--no-resolve-suspicious] [--deny-sni-mismatch] [--report FILE] [--emit-policy FILE] [--baseline FILE | --baseline-out FILE] [--fail-on-new] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
-  veil-tell restrict --backend proxy|isolated [--strict-coverage] --policy FILE [--fail-on-unknown] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
+  veil-tell observe [--backend proxy|isolated] [--strict-coverage] [--dns-sensor off|auto|required] [--no-resolve-suspicious] [--deny-sni-mismatch] [--report FILE] [--emit-policy FILE] [--baseline FILE | --baseline-out FILE] [--fail-on-new] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
+  veil-tell restrict --backend proxy|isolated [--strict-coverage] [--dns-sensor off|auto|required] --policy FILE [--fail-on-unknown] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
   veil-tell verify --source DIR --policy FILE --without HOST:443 --report FILE [--timeout-seconds N] -- COMMAND [ARG...]\n\
-  veil-tell ci [--baseline FILE] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]\n\
+  veil-tell ci [--baseline FILE] [--dns-sensor off|auto|required] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]\n\
   veil-tell migrate-baseline npm|pnpm|yarn|bun|cargo FILE\n\
   veil-tell clean [--apply]\n\
   veil-tell accept\n\
   veil-tell version | --version (run an executable named version with veil-tell -- version)
-  veil-tell agent [--isolated] [--agent-profile NAME] [--policy FILE | --emit-policy FILE] [--strict-coverage] [--no-resolve-suspicious] [--deny-sni-mismatch] [--shim-runtimes] -- COMMAND [ARG...]
+  veil-tell agent [--isolated] [--agent-profile NAME] [--policy FILE | --emit-policy FILE] [--strict-coverage] [--dns-sensor off|auto|required] [--no-resolve-suspicious] [--deny-sni-mismatch] [--shim-runtimes] -- COMMAND [ARG...]
   veil-tell agent-env [--shell bash|zsh|fish]
   veil-tell log [--today | --since DURATION] [--only-new | --only-blocked] [--json]
   veil-tell summary REPORT.JSON [--github-output FILE] [--missing-reason TEXT]
   veil-tell rollup LEDGER.JSON [--format markdown|json|both] [--out-json FILE] [--out-md FILE]
   veil-tell [--log] [--json] [--save-baseline] [--no-attribute] COMMAND [ARG...]";
 
-pub use crate::domain::attribution_model::{Backend, Mode, Options};
+pub use crate::domain::attribution_model::{Backend, DnsSensor, Mode, Options};
 
 impl Options {
     pub fn parse(mut args: Vec<OsString>) -> Result<Self> {
@@ -54,6 +54,7 @@ impl Options {
             strict_coverage: false,
             no_resolve_suspicious: false,
             deny_sni_mismatch: false,
+            dns_sensor: DnsSensor::Auto,
             comparison: Default::default(),
         };
         match args.first().and_then(|arg| arg.to_str()) {
@@ -83,6 +84,7 @@ impl Options {
             ));
         }
         let mut backend_selected = options.comparison.ci;
+        let mut dns_sensor_selected = false;
         let mut args = args.into_iter().skip(1);
         while let Some(flag) = args.next() {
             match flag.to_str() {
@@ -154,6 +156,11 @@ impl Options {
                 }
                 Some("--deny-sni-mismatch") if !options.deny_sni_mismatch => {
                     options.deny_sni_mismatch = true
+                }
+                Some("--dns-sensor") if !dns_sensor_selected => {
+                    options.dns_sensor =
+                        DnsSensor::parse_flag(args.next().as_deref().and_then(|arg| arg.to_str()))?;
+                    dns_sensor_selected = true;
                 }
                 _ => {
                     return Err(error(format!(
