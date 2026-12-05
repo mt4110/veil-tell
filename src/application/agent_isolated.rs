@@ -1,6 +1,7 @@
 //! Isolated AI agent execution (`veil-tell agent --isolated`).
 
 use crate::application::{agent_profile::AgentProfile, session};
+use crate::domain::attribution_model::DnsSensor;
 use crate::infrastructure::pty_bridge;
 use crate::{
     Backend, Coverage, FixtureResolver, Mode, Result, RunSignals, RunStatus, SETUP_FAILURE,
@@ -24,6 +25,7 @@ pub struct IsolatedAgentConfig {
     pub no_resolve_suspicious: bool,
     pub deny_sni_mismatch: bool,
     pub shim_runtimes: bool,
+    pub dns_sensor: DnsSensor,
 }
 
 pub async fn run(
@@ -51,6 +53,11 @@ async fn execute(
 ) -> Result<report::Report> {
     if cfg.policy.is_some() && cfg.emit_policy.is_some() {
         return Err(error("--policy and --emit-policy cannot be used together"));
+    }
+    if cfg.dns_sensor == DnsSensor::Required && !cfg!(target_os = "linux") {
+        return Err(error(
+            "--dns-sensor required requires Linux isolation / --dns-sensor required には Linux 隔離が必要です",
+        ));
     }
     let profile = AgentProfile::load(cfg.profile.as_deref())?;
     let policy_output = cfg
@@ -109,6 +116,7 @@ async fn execute(
             interactive_tty,
             pty_slave: pty_bridge.as_ref().map(|b| b.slave_fd()),
             shim_dir: Some(&shims),
+            dns_sensor: cfg.dns_sensor,
             ..Default::default()
         },
     )
@@ -203,6 +211,21 @@ async fn execute(
     #[cfg(not(target_os = "linux"))]
     let direct: Option<(bool, Vec<report::DirectAttempt>)> = None;
 
+    #[cfg(target_os = "linux")]
+    let nss_result = if let Some(nss) = launch.nss {
+        Some(nss.finish().await)
+    } else {
+        None
+    };
+    #[cfg(not(target_os = "linux"))]
+    let nss_result: Option<(bool, Vec<report::NssAttempt>)> = None;
+
+    if let Some((nss_incomplete, _)) = &nss_result
+        && *nss_incomplete
+    {
+        proxy.incomplete.store(true, Ordering::Relaxed);
+    }
+
     if let Some((incomplete, _)) = &direct
         && *incomplete
     {
@@ -214,6 +237,8 @@ async fn execute(
         .dns_attempts
         .as_ref()
         .map(|records| records.lock().unwrap().names.values().cloned().collect());
+    let nss_active = nss_result.is_some();
+    let nss_attempts = nss_result.map(|(_, rows)| rows);
     let volume_anomalies = volume::anomalies(&destinations, &proxy.budgets);
     let volume_blocked = volume_anomalies.iter().any(|item| item.blocked);
     let sni_blocked = destinations
@@ -271,11 +296,7 @@ async fn execute(
                 Some((true, _)) => "incomplete",
                 None => "not_observed",
             },
-            dns_attempts: match (attempted.is_some(), reason) {
-                (false, _) => "not_observed",
-                (true, "incomplete_capture") => "incomplete",
-                (true, _) => "node_dns_lookup_hook",
-            },
+            dns_attempts: Coverage::dns_value(nss_active, attempted.is_some(), reason),
             proxy_capture: match reason {
                 "proxy_stopped" => "until_proxy_stopped",
                 "incomplete_capture" => "incomplete",
@@ -289,6 +310,7 @@ async fn execute(
         destinations,
         volume_anomalies,
         attempted,
+        nss_attempts,
         comparison: None,
     })
 }

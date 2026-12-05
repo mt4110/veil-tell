@@ -333,6 +333,22 @@ pub fn build_findings(report: &Value) -> Vec<FindingEntry> {
         }
     }
 
+    if let Some(nss) = report.get("nss_attempts").and_then(Value::as_array) {
+        for row in nss {
+            let host = row
+                .get("host")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let key = ("NSS".to_string(), host.clone(), None);
+            let entry = ensure_entry(&mut order, &mut entries, key, "Attempted DNS (NSS)", host);
+            entry.add_reason("blocked");
+            entry.decision = Some("deny".to_string());
+            entry.result = Some("blocked".to_string());
+            entry.attempts = row.get("attempts").and_then(Value::as_u64).unwrap_or(0);
+        }
+    }
+
     let direct_cov = coverage
         .and_then(|c| c.get("direct_attempt_destinations"))
         .and_then(Value::as_str)
@@ -392,7 +408,10 @@ pub fn detect_incomplete_reasons(report: &Value) -> Vec<String> {
 
     if let Some(cov) = coverage {
         if let Some(pc) = cov.get("proxy_capture").and_then(Value::as_str)
-            && matches!(pc, "incomplete" | "until_proxy_stopped" | "until_interrupted")
+            && matches!(
+                pc,
+                "incomplete" | "until_proxy_stopped" | "until_interrupted"
+            )
         {
             reasons.push(format!("coverage.proxy_capture={pc}"));
         }

@@ -416,3 +416,23 @@ fn unobserved_coverage_and_fallback_surface_in_summary_markdown() {
     );
     assert!(res.markdown.contains("dns_attempts=not_observed"));
 }
+
+#[test]
+fn glibc_nss_quiet_stays_single_line_and_attempts_surface_in_findings() {
+    let mut quiet = base_report();
+    quiet["coverage"]["dns_attempts"] = json!("glibc_nss");
+    quiet["nss_attempts"] = json!([]);
+    let quiet_res = analyze_report(&quiet, &SummaryMetadata::default());
+    assert!(!quiet_res.has_findings);
+    assert!(!quiet_res.should_comment);
+    assert_eq!(quiet_res.markdown.lines().count(), 1);
+
+    let mut hit = base_report();
+    hit["coverage"]["dns_attempts"] = json!("glibc_nss");
+    hit["nss_attempts"] = json!([{"host": "exfil.example.test", "attempts": 2}]);
+    let hit_res = analyze_report(&hit, &SummaryMetadata::default());
+    assert!(hit_res.has_findings);
+    assert!(hit_res.markdown.contains("Attempted DNS (NSS)"));
+    assert!(hit_res.markdown.contains("exfil.example.test"));
+    assert!(hit_res.markdown.contains("coverage.dns=glibc_nss"));
+}

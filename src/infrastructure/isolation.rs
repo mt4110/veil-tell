@@ -21,6 +21,8 @@ pub struct Launch {
     pub file_stdin: Option<linux::stdin::FileInput>,
     #[cfg(target_os = "linux")]
     pub capture: Option<std::os::unix::net::UnixDatagram>,
+    #[cfg(target_os = "linux")]
+    pub nss: Option<crate::infrastructure::linux_nss::NssServer>,
     pub npm_wrapper: Option<tempfile::TempDir>,
 }
 
@@ -29,6 +31,7 @@ pub struct LaunchConfig<'a> {
     pub stdin: Option<&'a OwnedFd>,
     #[cfg(target_os = "linux")]
     pub confirm_exec: bool,
+    pub dns_sensor: crate::domain::attribution_model::DnsSensor,
     pub cache: Option<&'a Path>,
     pub npm: bool,
     pub cargo: bool,
@@ -216,6 +219,8 @@ pub async fn prepare(
         capture: None,
         #[cfg(target_os = "linux")]
         file_stdin: None,
+        #[cfg(target_os = "linux")]
+        nss: None,
         npm_wrapper: wrapper,
     })
 }
@@ -230,7 +235,10 @@ pub async fn probe(cwd: &Path) -> Result<()> {
         &[],
         &[],
         &crate::credential()?,
-        LaunchConfig::default(),
+        LaunchConfig {
+            dns_sensor: crate::domain::attribution_model::DnsSensor::Off,
+            ..Default::default()
+        },
     )
     .await?;
     let output = tokio::time::timeout(PROBE_TIMEOUT, launch.command.output()).await??;
@@ -303,12 +311,9 @@ pub fn restricted_env(command: &mut Command, home: &Path) {
 }
 
 pub fn prepended_path(dir: &Path) -> OsString {
-    let current =
-        std::env::var_os("PATH").unwrap_or_else(|| "/usr/local/bin:/usr/bin:/bin".into());
-    std::env::join_paths(
-        std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&current)),
-    )
-    .unwrap_or(current)
+    let current = std::env::var_os("PATH").unwrap_or_else(|| "/usr/local/bin:/usr/bin:/bin".into());
+    std::env::join_paths(std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&current)))
+        .unwrap_or(current)
 }
 
 pub const NODE_DNS_HOOK: &str = include_str!("node_dns.cjs");
