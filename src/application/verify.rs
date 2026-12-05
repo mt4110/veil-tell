@@ -324,6 +324,10 @@ impl Runner<'_> {
             shorthand: false,
             shim: false,
             save_baseline: false,
+            strict_coverage: false,
+            no_resolve_suspicious: false,
+            deny_sni_mismatch: false,
+            dns_sensor: crate::domain::attribution_model::DnsSensor::Off,
         };
         let execution = Execution {
             cwd: project.path(),
@@ -339,6 +343,7 @@ impl Runner<'_> {
             self.signals,
             execution,
             None,
+            false,
         )
         .await
     }

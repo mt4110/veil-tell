@@ -444,3 +444,7 @@ Linux の短縮形で標準の bubblewrap を使うときは、本実行の子�
 fake-IP は「すべての回答が 198.18.0.0/15」であるというヒントであり、VPN 製品を断定しない。混在回答とホスト自身のインターフェースは opt-in でも拒否する。HTTP 上流を明示した場合、その経路の最終的な IP 検査は上流で行う。
 
 0.8 に想定していたエージェント用入口を 0.6 に含める。次版の順序は実測と利用者の反応を受けて決める。
+
+### 隔離エージェント（`agent --isolated`）
+
+`agent --isolated` は非隔離の環境プロキシ方式ではなく、既存の Linux（`bwrap` + seccomp + netns）および macOS（`sandbox-exec`）隔離下でエージェント本体を起動する。`--agent-profile codex|claude|cursor|antigravity`（または `$XDG_CONFIG_HOME/veil-tell/agent-profiles/` 配下の個人設定）により最小限の設定ファイルコピー（ワークスペース内の `.veil-home` ではなく実行ごとの一時 HOME へ複製）と API キー環境変数の通過を制御する。対話型端末利用時はホスト側で PTY ブリッジ（`pty_bridge`）を張り、Linux では `--new-session` による TIOCSTI 遮断を維持したまま隔離内専用制御端末を提供する。隔離の準備に失敗した場合は proxy 方式へフォールバックせず終了コード `125` で停止する。

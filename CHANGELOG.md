@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Surface `not_observed` / `sampled` coverage and proxy fallbacks (`backend_fallback`) in `veil-tell log`, `agent` stderr output, and `veil-tell summary`.
+- Add `--strict-coverage` to `observe`, `restrict`, and `agent` to fail with exit `125` before launching a child when direct-attempt coverage cannot be observed.
+- Inspect CONNECT hostnames before DNS resolution / upstream forwarding (`hostname_guard`) to flag `suspicious_name`, and add `--no-resolve-suspicious` (enabled by default in `ci`) to reject before resolution.
+- Support `direction = "download"` on policy allow rules to detect/cut abnormal outbound uploads (`direction_anomaly`, exit `22`), and inspect TLS ClientHello SNI without decryption to flag or reject (`restrict`, `ci`, `--deny-sni-mismatch`) mismatched SNI (`sni_mismatch`).
+- Add execution-scoped 250 ms descendant process and socket sampling in non-isolated `agent` mode (`coverage.direct_attempt_destinations = "sampled"`, `sampled_observations` for `proxy_env_missing` / `unshimmed_exec` / `direct_sockets`) and opt-in `agent --shim-runtimes`.
+- Add `agent --isolated` with `--agent-profile codex|claude|cursor|antigravity` (plus user config profiles under `XDG_CONFIG_HOME`), `--policy` / `--emit-policy` support, PTY bridge (`pty_bridge`) preserving Linux `--new-session` TIOCSTI isolation for TUI agents, and strict exit `125` on isolation setup failure.
+- Update `README.md`, `README_EN.md`, and `docs/roadmap-to-1.0.md` references from removed Python test scripts to the current Rust suites under `examples/` and layered paths under `src/`.
+- Add a zero-Python Rust closed-environment verification harness under `experiments/bypass-matrix/` (multi-protocol sink with RFC 1035 DNS wire parser and TLS ClientHello SNI/ALPN/ECH inspector, probes, and 3-way judge across 16 matrix rows) and optional out-of-band firewall helpers under `experiments/sudo-tier/` (`linux-nft.sh` and `macos-pf.sh`).
+- Integrate Linux glibc NSS hostname lookup observation (`--dns-sensor off|auto|required`, default `auto`): bind a built-in `libnss_hesiod.so.2` and custom `/etc/nsswitch.conf` (`hosts: hesiod`) in bubblewrap without privileges or `LD_LIBRARY_PATH` (works under `env -i`), record lookups into `Report.nss_attempts` (`coverage.dns_attempts = "glibc_nss"`, keeping `attempted` and `baseline` v1 compatibility) with immediate local `NOTFOUND` replies and bounds enforcement (253B / 1,024 distinct / 16,384 attempts -> `incomplete_capture`, exit `125`), and surface NSS findings in `log` and `summary` while documenting non-NSS paths (pure Go `CGO_ENABLED=0` / static binaries) as outside `nss_attempts`.
+
 ## 0.6.0
 
 - Launch an interactive agent with `agent -- COMMAND` to observe its environment-proxied HTTPS connections. Run supported shell commands through local shims with `agent-env`. Review redacted per-command session history with `log`, including new destinations, blocked attempts, forwarded bytes and inferred attribution.

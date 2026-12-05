@@ -22,3 +22,9 @@ macOS 27.2 と Ubuntu 26.04.1 の両方で、同じローカル受信口を使�
 全ケースで子の npm は `0`。異常の3ケースで JSON に `veil-volume-fixture@1.2.3 postinstall` の推定帰属が残った。受信バイト数は JSON の `destinations[].sent_bytes` と一致した。通常の npm install / ci を5回繰り返した対照は、両 OS で異常なし。
 
 基準なしの observe は送受信比で警告しない。公開処理や API への書き込みでは、正常でも送信が受信を大きく上回る。標準の自動比較から npm / Cargo の `publish` は外し、明示的に基準を指定した観測と、ルールの上限を持つ制限実行を提供する。送信量は CONNECT トンネルの暗号化されたバイト数で、同じ宛先への少量ずつの送信や実行をまたぐ累計はこの比較の範囲外。
+
+## 方向プロファイルと TLS SNI 照合
+
+ポリシーの許可ルールには `direction = "download"` を指定できる。`direction = "download"` の場合、64 KiB の下限フロアを超えかつ累計送信バイト数が累計受信バイト数の 0.2 倍を超えると方向異常（`direction_anomaly`）として扱い、`restrict` / `ci` ではリアルタイムに終了コード `22` で切断する。
+
+また、CONNECT トンネル確立直後のクライアント先頭データ（最大 16 KiB）から TLS ClientHello の SNI を非復号で検査し、CONNECT 先ホスト名との不一致を `sni_status = "mismatch"` として記録する（ECH 拡張検出時などは `"unavailable"`）。`restrict` / `ci` および `--deny-sni-mismatch` 指定時は上流へ転送せず遮断し、終了コード `22` を返す。

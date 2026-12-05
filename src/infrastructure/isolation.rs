@@ -21,6 +21,8 @@ pub struct Launch {
     pub file_stdin: Option<linux::stdin::FileInput>,
     #[cfg(target_os = "linux")]
     pub capture: Option<std::os::unix::net::UnixDatagram>,
+    #[cfg(target_os = "linux")]
+    pub nss: Option<crate::infrastructure::linux_nss::NssServer>,
     pub npm_wrapper: Option<tempfile::TempDir>,
 }
 
@@ -29,6 +31,7 @@ pub struct LaunchConfig<'a> {
     pub stdin: Option<&'a OwnedFd>,
     #[cfg(target_os = "linux")]
     pub confirm_exec: bool,
+    pub dns_sensor: crate::domain::attribution_model::DnsSensor,
     pub cache: Option<&'a Path>,
     pub npm: bool,
     pub cargo: bool,
@@ -37,6 +40,12 @@ pub struct LaunchConfig<'a> {
     pub project_home: Option<&'a Path>,
     pub pnpm_runtime: Option<&'a crate::pnpm::Runtime>,
     pub cargo_runtime: Option<&'a crate::cargo_attribution::Toolchain>,
+    pub interactive_tty: bool,
+    pub pty_slave: Option<&'a OwnedFd>,
+    pub extra_home_copies: &'a [(PathBuf, PathBuf)],
+    pub extra_ro_binds: &'a [(PathBuf, PathBuf)],
+    pub passthrough_env: &'a [(String, String)],
+    pub shim_dir: Option<&'a Path>,
 }
 
 pub async fn prepare(
@@ -134,7 +143,15 @@ pub async fn prepare(
             }
             let mut launch = Command::new("/usr/bin/sandbox-exec");
             launch.args(["-p", &profile]).args(command);
+            copy_home_entries(config.extra_home_copies, home_path)?;
             restricted_env(&mut launch, home_path);
+            launch.env("VEIL_TELL_ISOLATED", "1");
+            for (k, v) in config.passthrough_env {
+                launch.env(k, v);
+            }
+            if let Some(shim_dir) = config.shim_dir {
+                launch.env("PATH", prepended_path(shim_dir));
+            }
             if let Some(toolchain) = config.cargo_runtime {
                 launch.env("PATH", prepended_path(&toolchain.bin_dir));
             }
@@ -175,9 +192,24 @@ pub async fn prepare(
     if let Some(rustc) = &rustc {
         crate::cargo_attribution::configure(&mut launch, rustc, cwd);
     }
-    supervise_stdio(&mut launch);
-    if let Some(input) = config.stdin {
-        launch.stdin(input.try_clone()?);
+    if config.interactive_tty {
+        if let Some(slave) = config.pty_slave {
+            super::pty_bridge::attach_pty_slave(&mut launch, slave)?;
+            unsafe {
+                launch.pre_exec(|| super::pty_bridge::make_controlling_tty());
+            }
+        } else {
+            launch
+                .stdin(Stdio::inherit())
+                .stdout(Stdio::inherit())
+                .stderr(Stdio::inherit());
+        }
+        launch.kill_on_drop(true);
+    } else {
+        supervise_stdio(&mut launch);
+        if let Some(input) = config.stdin {
+            launch.stdin(input.try_clone()?);
+        }
     }
     Ok(Launch {
         listener: Listener::Tcp(listener),
@@ -187,6 +219,8 @@ pub async fn prepare(
         capture: None,
         #[cfg(target_os = "linux")]
         file_stdin: None,
+        #[cfg(target_os = "linux")]
+        nss: None,
         npm_wrapper: wrapper,
     })
 }
@@ -201,7 +235,10 @@ pub async fn probe(cwd: &Path) -> Result<()> {
         &[],
         &[],
         &crate::credential()?,
-        LaunchConfig::default(),
+        LaunchConfig {
+            dns_sensor: crate::domain::attribution_model::DnsSensor::Off,
+            ..Default::default()
+        },
     )
     .await?;
     let output = tokio::time::timeout(PROBE_TIMEOUT, launch.command.output()).await??;
@@ -274,12 +311,9 @@ pub fn restricted_env(command: &mut Command, home: &Path) {
 }
 
 pub fn prepended_path(dir: &Path) -> OsString {
-    let current =
-        std::env::var_os("PATH").unwrap_or_else(|| "/usr/local/bin:/usr/bin:/bin".into());
-    std::env::join_paths(
-        std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&current)),
-    )
-    .unwrap_or(current)
+    let current = std::env::var_os("PATH").unwrap_or_else(|| "/usr/local/bin:/usr/bin:/bin".into());
+    std::env::join_paths(std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&current)))
+        .unwrap_or(current)
 }
 
 pub const NODE_DNS_HOOK: &str = include_str!("node_dns.cjs");
@@ -446,4 +480,43 @@ pub fn terminate_group(pid: Option<u32>) {
 
 pub fn is_help(arg: &OsStr) -> bool {
     arg == "--help" || arg == "-h"
+}
+
+const MAX_HOME_COPY_BYTES: usize = 16 * 1024 * 1024;
+
+pub(crate) fn copy_home_entries(entries: &[(PathBuf, PathBuf)], home_root: &Path) -> Result<()> {
+    let mut budget = MAX_HOME_COPY_BYTES;
+    for (src, rel) in entries {
+        copy_entry_safe(src, &home_root.join(rel), &mut budget)?;
+    }
+    Ok(())
+}
+
+fn copy_entry_safe(src: &Path, dst: &Path, budget: &mut usize) -> Result<()> {
+    let meta = match std::fs::symlink_metadata(src) {
+        Ok(m) => m,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
+    if meta.is_symlink() {
+        return Ok(());
+    }
+    if meta.is_dir() {
+        std::fs::create_dir_all(dst)?;
+        for entry in std::fs::read_dir(src)? {
+            let entry = entry?;
+            copy_entry_safe(&entry.path(), &dst.join(entry.file_name()), budget)?;
+        }
+    } else if meta.is_file() {
+        let len = usize::try_from(meta.len()).unwrap_or(usize::MAX);
+        if len > *budget {
+            return Err(error("agent profile copy exceeds 16 MiB budget"));
+        }
+        if let Some(parent) = dst.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::copy(src, dst)?;
+        *budget -= len;
+    }
+    Ok(())
 }

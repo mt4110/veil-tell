@@ -123,9 +123,8 @@ fn volume_probe(size: usize) {
     conn.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     conn.set_write_timeout(Some(Duration::from_secs(5)))
         .unwrap();
-    let req = format!(
-        "CONNECT allowed.test:443 HTTP/1.1\r\nProxy-Authorization: Basic {creds}\r\n\r\n"
-    );
+    let req =
+        format!("CONNECT allowed.test:443 HTTP/1.1\r\nProxy-Authorization: Basic {creds}\r\n\r\n");
     conn.write_all(req.as_bytes()).unwrap();
     let mut reader = BufReader::new(conn.try_clone().unwrap());
     let mut head = String::new();
@@ -302,7 +301,10 @@ fn emit_policy_test(
             .filter(|l| l.contains("allow") || l.contains("[[rule]]"))
             .all(|l| l.starts_with('#'))
     );
-    assert_eq!(fs::metadata(&draft).unwrap().permissions().mode() & 0o077, 0);
+    assert_eq!(
+        fs::metadata(&draft).unwrap().permissions().mode() & 0o077,
+        0
+    );
 
     let dup = run_with_env(
         project,
@@ -397,10 +399,7 @@ fn linux_shorthand_startup(cli: &Path, project: &Path) {
 
     for strict in [false, true] {
         let mut e = env_map.clone();
-        e.insert(
-            "CI".to_string(),
-            if strict { "1" } else { "0" }.to_string(),
-        );
+        e.insert("CI".to_string(), if strict { "1" } else { "0" }.to_string());
         let res = run_with_env(
             Path::new("/"),
             &[cli_s, "--json", "/bin/echo", "payload-ran"],
@@ -417,9 +416,7 @@ fn linux_shorthand_startup(cli: &Path, project: &Path) {
             assert_eq!(err.lines().filter(|l| *l == "payload-ran").count(), 1);
         }
     }
-    println!(
-        "receiver case=linux-shorthand-startup once=1 child_exit=125 fallback=proxy ci=125"
-    );
+    println!("receiver case=linux-shorthand-startup once=1 child_exit=125 fallback=proxy ci=125");
 }
 
 fn output_and_upstream_test(cli: &Path, project: &Path) {
@@ -531,9 +528,14 @@ fn output_and_upstream_test(cli: &Path, project: &Path) {
         return;
     }
 
-    for (cmd, exp_port) in [
-        (vec!["./probe", "probe", "192.0.2.1:443", "direct-ip"], 443u64),
+    for (sensor_flag, cmd, exp_port) in [
         (
+            None,
+            vec!["./probe", "probe", "192.0.2.1:443", "direct-ip"],
+            443u64,
+        ),
+        (
+            Some("--dns-sensor=off"),
             vec![
                 "curl",
                 "--noproxy",
@@ -545,7 +547,14 @@ fn output_and_upstream_test(cli: &Path, project: &Path) {
             53u64,
         ),
     ] {
-        let mut args = vec![cli_s, "observe", "--backend", "isolated", "--json", "--"];
+        let mut args = vec![cli_s, "observe", "--backend", "isolated", "--json"];
+        if let Some(flag) = sensor_flag
+            && let Some((k, v)) = flag.split_once('=')
+        {
+            args.push(k);
+            args.push(v);
+        }
+        args.push("--");
         args.extend(cmd);
         let trial = run_with_env(project, &args, &env_map, None);
         let data: Value = serde_json::from_slice(&trial.stdout).unwrap();
@@ -556,6 +565,32 @@ fn output_and_upstream_test(cli: &Path, project: &Path) {
                 .unwrap()
                 .iter()
                 .any(|r| r["attempts"].as_u64().unwrap() >= 1 && r["port"] == exp_port)
+        );
+    }
+    if !veil_tell::infrastructure::linux_nss::resolve_host_nss_targets().is_empty() {
+        let args = [
+            cli_s,
+            "observe",
+            "--backend",
+            "isolated",
+            "--json",
+            "--",
+            "curl",
+            "--noproxy",
+            "*",
+            "--max-time",
+            "2",
+            "https://example.invalid",
+        ];
+        let trial = run_with_env(project, &args, &env_map, None);
+        let data: Value = serde_json::from_slice(&trial.stdout).unwrap();
+        assert_eq!(data["coverage"]["dns_attempts"], "glibc_nss");
+        assert!(
+            data["nss_attempts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["host"] == "example.invalid" && r["attempts"].as_u64().unwrap() >= 1)
         );
     }
 }
@@ -588,7 +623,11 @@ fn run_suite(cli: &Path, fixture: &Path, node_root: Option<&Path>) {
         } else {
             format!("\n[[rule]]\naction=\"{action}\"\nhost=\"allowed.test\"\nport=443\n")
         };
-        fs::write(&path, format!("version=1\nprofile=\"receiver-test\"\n{rule}")).unwrap();
+        fs::write(
+            &path,
+            format!("version=1\nprofile=\"receiver-test\"\n{rule}"),
+        )
+        .unwrap();
         policies.insert(action, path);
     }
 
@@ -602,17 +641,18 @@ fn run_suite(cli: &Path, fixture: &Path, node_root: Option<&Path>) {
         emit_policy_test(&cli, &fixture, &receiver, &project, &evidence, &env_map);
 
         let direct_err = direct_error_name();
-        let cases: Vec<(
-            &str,
-            &Path,
-            &str,
-            &str,
+        type ProbeCase<'a> = (
+            &'a str,
+            &'a Path,
+            &'a str,
+            &'a str,
             bool,
             i32,
             u16,
-            &str,
-            Vec<&[u8]>,
-        )> = vec![
+            &'a str,
+            Vec<&'a [u8]>,
+        );
+        let cases: Vec<ProbeCase<'_>> = vec![
             (
                 "proxy-control",
                 &fixture,

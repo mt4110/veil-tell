@@ -22,6 +22,26 @@ pub enum Backend {
     Isolated,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DnsSensor {
+    Off,
+    #[default]
+    Auto,
+    Required,
+}
+
+impl DnsSensor {
+    pub fn parse_flag(value: Option<&str>) -> crate::Result<Self> {
+        match value {
+            Some("off") => Ok(Self::Off),
+            Some("auto") => Ok(Self::Auto),
+            Some("required") => Ok(Self::Required),
+            _ => Err(crate::error("--dns-sensor requires off, auto, or required")),
+        }
+    }
+}
+
 pub struct Options {
     pub mode: Mode,
     pub backend: Backend,
@@ -37,6 +57,10 @@ pub struct Options {
     pub shorthand: bool,
     pub shim: bool,
     pub save_baseline: bool,
+    pub strict_coverage: bool,
+    pub no_resolve_suspicious: bool,
+    pub deny_sni_mismatch: bool,
+    pub dns_sensor: DnsSensor,
     pub comparison: crate::domain::baseline::Options,
 }
 

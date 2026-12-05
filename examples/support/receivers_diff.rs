@@ -82,7 +82,14 @@ pub(crate) fn dns_attempt_test(cli: &Path, project: &Path, evidence: &Path, mut 
         data["run_status"],
         json!({"exit_code": 21, "reason": "new_destination"})
     );
-    assert_eq!(data["coverage"]["dns_attempts"], "node_dns_lookup_hook");
+    let expected_dns_cov = if cfg!(target_os = "linux")
+        && !veil_tell::infrastructure::linux_nss::resolve_host_nss_targets().is_empty()
+    {
+        "glibc_nss"
+    } else {
+        "node_dns_lookup_hook"
+    };
+    assert_eq!(data["coverage"]["dns_attempts"], expected_dns_cov);
     assert_eq!(data["destinations"], json!([]));
     let attempt = &data["comparison"]["attempted_added"][0];
     assert_eq!(data["attempted"], json!([attempt]));
@@ -120,13 +127,23 @@ pub(crate) fn dns_attempt_test(cli: &Path, project: &Path, evidence: &Path, mut 
     for (ci_val, expected) in [("false", 0), ("true", 21)] {
         let mut e = env_map.clone();
         e.insert("CI".to_string(), ci_val.to_string());
-        let c = run_with_env(&demo, &[cli_s, "--json", "node", "probe.cjs"], &e, Some(expected));
+        let c = run_with_env(
+            &demo,
+            &[cli_s, "--json", "node", "probe.cjs"],
+            &e,
+            Some(expected),
+        );
         let d: Value = serde_json::from_slice(&c.stdout).unwrap();
         assert_eq!(d["child_status"]["exit_code"], 0);
         assert_eq!(d["attempted"][0]["host"], "postinstall.invalid");
     }
 
-    let quiet = run_with_env(&demo, &[cli_s, "--json", "/usr/bin/true"], &env_map, Some(0));
+    let quiet = run_with_env(
+        &demo,
+        &[cli_s, "--json", "/usr/bin/true"],
+        &env_map,
+        Some(0),
+    );
     let qd: Value = serde_json::from_slice(&quiet.stdout).unwrap();
     assert_eq!(qd["attempted"], json!([]));
     assert!(!String::from_utf8_lossy(&quiet.stderr).contains("DNS attempts recorded"));
@@ -230,7 +247,12 @@ pub(crate) fn baseline_upgrade_test(cli: &Path, project: &Path, runtime: &Path) 
         assert!(
             String::from_utf8_lossy(&res.stderr).contains("Direct connections are not visible")
         );
-        let strict = run_with_env(project, &[cli_s, "ci", "--", "npm", "--version"], &e, Some(125));
+        let strict = run_with_env(
+            project,
+            &[cli_s, "ci", "--", "npm", "--version"],
+            &e,
+            Some(125),
+        );
         assert!(strict.stdout.is_empty());
     }
     println!(
@@ -239,7 +261,12 @@ pub(crate) fn baseline_upgrade_test(cli: &Path, project: &Path, runtime: &Path) 
     );
 }
 
-pub(crate) fn npm_destination_diff(cli: &Path, project: &Path, evidence: &Path, mut runtime: PathBuf) {
+pub(crate) fn npm_destination_diff(
+    cli: &Path,
+    project: &Path,
+    evidence: &Path,
+    mut runtime: PathBuf,
+) {
     let demo = project.join("destination-diff");
     let fixtures_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     copy_dir_all(&fixtures_root.join("destination-diff"), &demo);
@@ -364,7 +391,15 @@ pub(crate) fn npm_destination_diff(cli: &Path, project: &Path, evidence: &Path, 
         &env_map,
         Some(0),
     );
-    assert_eq!(action_summary(cli, &clean_report).lines().count(), 1);
+    let clean_summary = action_summary(cli, &clean_report);
+    let clean_lines: Vec<&str> = clean_summary.lines().collect();
+    assert!(clean_lines[0].starts_with("OK (quiet): "));
+    if cfg!(target_os = "macos") {
+        assert_eq!(clean_lines.len(), 2);
+        assert!(clean_lines[1].contains("Unobserved"));
+    } else {
+        assert_eq!(clean_lines.len(), 1);
+    }
     let npm_bl: Value =
         serde_json::from_str(&fs::read_to_string(demo.join(".veil-tell/npm.json")).unwrap())
             .unwrap();
@@ -375,8 +410,7 @@ pub(crate) fn npm_destination_diff(cli: &Path, project: &Path, evidence: &Path, 
     );
 
     let manifest = demo.join("package.json");
-    let mut package: Value =
-        serde_json::from_str(&fs::read_to_string(&manifest).unwrap()).unwrap();
+    let mut package: Value = serde_json::from_str(&fs::read_to_string(&manifest).unwrap()).unwrap();
     package["dependencies"] = json!({
         "veil-tell-demo-postinstall": "file:./postinstall",
         "veil-tell-demo-quiet": "file:./quiet",

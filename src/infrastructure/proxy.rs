@@ -65,6 +65,9 @@ pub struct Proxy {
     pub dns_attempts: Option<std::sync::Mutex<DnsAttempts>>,
     pub incomplete: AtomicBool,
     pub allow_fake_ip: bool,
+    pub no_resolve_suspicious: bool,
+    pub deny_sni_mismatch: bool,
+    pub hostname_guard: std::sync::Mutex<crate::domain::hostname_guard::HostnameGuard>,
     pub upstream: Option<crate::upstream::Upstream>,
     pub interfaces: Vec<IpAddr>,
     pub fixture: Option<crate::FixtureResolver>,
@@ -399,6 +402,9 @@ where
             reason,
             result: if allowed { "interrupted" } else { "blocked" },
             resolver_hint: None,
+            suspicious_name: None,
+            sni_status: None,
+            sni_host: None,
             via_upstream_proxy: false,
             connected_ip: None,
             tunnel_established: false,
@@ -415,11 +421,21 @@ where
     if !allowed {
         return response(&mut stream, "403 Forbidden").await;
     }
-    let budget = state
-        .budgets
-        .get(&exchange.event.host)
-        .filter(|b| b.enforce);
-    if let Some(budget) = budget
+    let suspicion = (state.mode == Mode::Observe)
+        .then(|| state.hostname_guard.lock().unwrap().inspect(&exchange.event.host))
+        .flatten();
+    if let Some(suspicion) = suspicion {
+        exchange.event.suspicious_name = Some(suspicion.as_str());
+        if state.no_resolve_suspicious {
+            exchange.event.decision = "deny";
+            exchange.event.reason = "suspicious_name";
+            exchange.event.result = "blocked";
+            return response(&mut stream, "403 Forbidden").await;
+        }
+    }
+    let host_budget = state.budgets.get(&exchange.event.host);
+    let enforce_budget = host_budget.filter(|b| b.enforce);
+    if let Some(budget) = enforce_budget
         && !budget.connect().await
     {
         exchange.event.result = "volume_blocked";
@@ -470,13 +486,16 @@ where
     let (mut from_upstream, mut to_upstream) = upstream.split();
     let activity = state.shared_read_idle.map(TunnelActivity::new);
     let event = &mut exchange.event;
+    let Some(initial_client_bytes) = crate::infrastructure::tls_sni::inspect_and_apply(&mut incoming, &bytes[consumed..], event, state.deny_sni_mismatch).await? else {
+        return Ok(());
+    };
     let result = tokio::try_join!(
         pump(
             &mut incoming,
             &mut to_upstream,
-            &bytes[consumed..],
+            &initial_client_bytes,
             &mut event.sent_bytes,
-            budget,
+            enforce_budget.map(BudgetAccess::Enforce),
             activity.as_ref(),
         ),
         pump(
@@ -484,7 +503,7 @@ where
             &mut outgoing,
             &[],
             &mut event.received_bytes,
-            None,
+            host_budget.map(BudgetAccess::RecordReceived),
             activity.as_ref(),
         ),
     );
@@ -620,12 +639,18 @@ impl TunnelActivity {
     }
 }
 
+#[derive(Clone, Copy)]
+enum BudgetAccess<'a> {
+    Enforce(&'a crate::volume::Budget),
+    RecordReceived(&'a crate::volume::Budget),
+}
+
 async fn pump(
     reader: &mut (impl AsyncRead + Unpin),
     writer: &mut (impl AsyncWrite + Unpin),
     prefix: &[u8],
     count: &mut u64,
-    budget: Option<&crate::volume::Budget>,
+    budget: Option<BudgetAccess<'_>>,
     activity: Option<&TunnelActivity>,
 ) -> io::Result<()> {
     transfer(writer, prefix, count, budget).await?;
@@ -646,11 +671,18 @@ async fn transfer(
     writer: &mut (impl AsyncWrite + Unpin),
     mut bytes: &[u8],
     count: &mut u64,
-    budget: Option<&crate::volume::Budget>,
+    budget: Option<BudgetAccess<'_>>,
 ) -> io::Result<()> {
     while !bytes.is_empty() {
         let written = match budget {
-            Some(budget) => budget.write(writer, bytes, *count, IDLE_LIMIT).await?,
+            Some(BudgetAccess::Enforce(budget)) => {
+                budget.write(writer, bytes, *count, IDLE_LIMIT).await?
+            }
+            Some(BudgetAccess::RecordReceived(budget)) => {
+                let n = timeout(IDLE_LIMIT, writer.write(bytes)).await??;
+                budget.record_received(n as u64);
+                n
+            }
             None => timeout(IDLE_LIMIT, writer.write(bytes)).await??,
         };
         if written == 0 {

@@ -306,13 +306,14 @@ pub fn rollup_group(
             prs_with_runs += 1;
         }
 
-        let mut expected_targets: BTreeSet<(
+        type ExpectedTarget = (
             String,
             Option<String>,
             String,
             Option<String>,
             String,
-        )> = BTreeSet::new();
+        );
+        let mut expected_targets: BTreeSet<ExpectedTarget> = BTreeSet::new();
         let mut evaluated_targets: BTreeSet<(String, String, String, String, String)> =
             BTreeSet::new();
 

@@ -8,12 +8,18 @@ Launch one CLI from the project shell. It keeps its terminal and authentication 
 
 ```sh
 veil-tell agent -- claude
-# veil-tell agent -- codex
+# veil-tell agent --isolated --agent-profile codex -- codex
+# veil-tell agent --isolated --agent-profile claude --emit-policy ../state/agent-policy.toml -- claude
 # veil-tell agent -- agent    # Cursor CLI
 veil-tell log --today
 ```
 
-`agent --` runs without isolation and observes CONNECT requests to port 443 from clients that use the HTTPS environment proxy. At exit, the session row lists bytes sent to each destination and connection counts. It omits launch arguments, prompts, authorization headers and TLS contents. Descendants using the same proxy contribute to this row. The launcher also puts the 12 shims on PATH. Commands such as npm and curl that run through a shim get their own rows. Use `veil-tell log --today --only-blocked` to see denials.
+`agent --` (non-isolated) observes HTTP CONNECT requests via the local proxy and samples descendant processes/sockets every 250 ms. For OS-level enforcement, pass **`veil-tell agent --isolated`**: it runs the agent itself inside Linux bubblewrap/seccomp/netns or macOS `sandbox-exec`, blocking direct TCP/UDP/DNS outside the proxy (and exits `125` rather than falling back to proxy if isolation fails). Use `--agent-profile codex|claude|cursor|antigravity` to pass whitelisted API key env vars and copy config files into a temporary disposable HOME (never inside the project tree), `--emit-policy` to draft reviewable rules, and `--policy` to enforce `restrict`. On macOS, Seatbelt keeps `(deny mach-lookup mach-register)`, so CLI flows relying on Keychain or Mach/embedded-browser IPC are unsupported under `--isolated` (use API key env vars or file-based credentials).
+
+| CLI / setup | Linux (`--isolated`) | macOS (`--isolated`) | Notes |
+| --- | --- | --- | --- |
+| Mock API / env-var API key | Supported (`direct_attempts` recorded) | Supported (direct attempts fail with `EPERM`) | Credentials copied only to disposable temporary HOME |
+| Keychain / Mach-dependent flows | — | Unsupported (Mach lookup denied) | Use API key env vars or file-based auth |
 
 Direct connections, `NO_PROXY` exclusions, custom proxy settings and already-running GUI processes can fall outside session coverage. An empty row means the session proxy recorded zero CONNECT requests. If your environment requires an upstream proxy, the launcher supports an `http://` CONNECT proxy.
 
@@ -168,16 +174,17 @@ Run `veil-tell observe --emit-policy FILE -- COMMAND` to generate a TOML draft. 
 
 ## Capture scope and known limitations
 
-- **Capture includes HTTP CONNECT requests that reach the local proxy.** The proxy backend permits direct connections, which are outside its capture scope.
-- **Isolation also records supported Node.js lookup attempts.** The report identifies this as `coverage.dns_attempts: node_dns_lookup_hook`. Native system resolvers and direct IP attempts are outside this coverage. [Details](docs/dns-attempts.md)
+- **Capture includes HTTP CONNECT requests that reach the local proxy.** The proxy backend permits direct connections, which are outside its capture scope. In `agent` mode, an execution-scoped 250 ms sampler inspects same-UID descendant processes and sockets (`coverage.direct_attempt_destinations = "sampled"`) to report `proxy_env_missing`, `unshimmed_exec`, and sustained sockets; short-lived (< 100 ms) connections, unconnected UDP `sendto` targets, and SIP/Hardened-Runtime environments on macOS may still be missed. Pass `--shim-runtimes` to opt into shims for `python`, `node`, `deno`, `go`, `sh`, and `bash` (off by default). `veil-tell log`, `agent` completion output, and `summary` explicitly surface unobserved/sampled paths (`not_observed` / `sampled`) and proxy fallbacks (`backend=proxy(fallback)`). Pass `--strict-coverage` to exit with `125` before launching the child when direct-attempt coverage is unavailable.
+- **Isolation also records supported Node.js and Linux glibc NSS lookup attempts.** Supported Node.js `dns.lookup` calls are recorded in `attempted` (`coverage.dns_attempts: node_dns_lookup_hook`). On Linux under isolation (`--dns-sensor auto` by default), veil-tell `--ro-bind`s a custom `/etc/nsswitch.conf` (`hosts: hesiod`) and `libnss_hesiod.so.2` without root privileges or `LD_LIBRARY_PATH`, capturing glibc NSS hostname lookups (`curl`, `getent`, etc., even under `env -i`) into `nss_attempts` with immediate local `NOTFOUND` replies and no external forwarding (`coverage.dns_attempts: glibc_nss`; pass `--dns-sensor off` to disable or `required` to exit `125` when unavailable). Pure Go (`CGO_ENABLED=0`), static binaries, raw UDP/TCP:53 packets, and literal IPs bypass glibc NSS and remain outside `nss_attempts` (though OS isolation still blocks them and records `ip:port` in `direct_attempts` on Linux). [Details](docs/dns-attempts.md) In `observe` / `agent`, suspicious high-entropy labels, oversized labels, or subdomain surges are flagged with `suspicious_name`; pass `--no-resolve-suspicious` to reject them with `403` before DNS resolution or upstream forwarding (`ci` and `restrict` already block unknown destinations before resolution).
 - **The isolated backend restricts direct connections at the OS level.** Linux reports `coverage.direct_attempt_destinations = "ip_port"` when seccomp notifications are available, `not_observed` when unavailable, and `incomplete` on capture overflow.
-- **Data can still leave through an allowed host.** CI and explicitly configured limits can close a tunnel when outbound volume exceeds its budget. Bytes within the limit can still reach the receiver. [Volume limits and scope](docs/volume-limits.md) For example, a child process may be able to send secrets to an allowed GitHub host or npm registry using credentials it can access or public upload features. The proxy tunnels TLS. HTTP methods, URL paths, and request bodies are outside its capture and control scope. An allow rule permits a tunnel to the host.
+- **Data can still leave through an allowed host.** CI and explicitly configured limits can close a tunnel when outbound volume exceeds its budget. Bytes within the limit can still reach the receiver. [Volume limits and scope](docs/volume-limits.md) Setting `direction = "download"` on an allow rule detects and cuts excessive uploads (> 64 KiB and > 0.2x received bytes), and non-decrypting TLS ClientHello SNI inspection flags or blocks (`restrict` / `ci` / `--deny-sni-mismatch`) mismatches against the CONNECT host (`sni_mismatch`). For example, a child process may be able to send secrets to an allowed GitHub host or npm registry using credentials it can access or public upload features. The proxy tunnels TLS. HTTP methods, URL paths, and request bodies are outside its capture and control scope. An allow rule permits a tunnel to the host.
 
 | Capture under isolation | Linux | macOS |
 | --- | --- | --- |
 | HTTP CONNECT reaching the proxy | Hostname and port | Hostname and port |
-| Supported Node.js lookups | Recorded by hostname and denied | Recorded by hostname and denied |
-| System resolvers used by curl, Python, Go and Rust, or literal IPs | IP, port and count with notification support. DNS question names are unavailable | Direct destinations and counts are unobserved |
+| Supported Node.js lookups | Recorded in `attempted` and denied | Recorded in `attempted` and denied |
+| glibc NSS lookups (`curl`, `getent`, etc.) | Recorded in `nss_attempts` with immediate `NOTFOUND` (`glibc_nss`) | Hostnames are unobserved (system resolver excluded) |
+| Pure Go (`CGO_ENABLED=0`), static binaries, literal IPs | IP, port and count (`direct_attempts`) with notification support. DNS question names are unobserved (outside `nss_attempts`) | Direct destinations and counts are unobserved |
 
 `CI=true veil-tell npm install` requires isolation and an existing baseline, and returns `21` for new CONNECT destinations or newly observed lookup attempts. Local shorthand does not fail solely on recorded lookup attempts. Explicit `observe --baseline FILE` reports an outbound volume anomaly with exit `21`; an enforced tunnel cutoff still uses `22`. Small transfers below the threshold and totals spanning several runs are outside volume comparison.
 
@@ -242,18 +249,18 @@ If `bwrap` fails to start with `Operation not permitted`, check that `/usr/bin/b
 ```sh
 cargo test --locked
 cargo build --locked --examples --bins
-python3 -B tests/receivers.py target/debug/veil-tell target/debug/examples/receiver_cli
+target/debug/examples/receivers_suite target/debug/veil-tell target/debug/examples/receiver_cli
 ```
 
 On Ubuntu, set `VEIL_TELL_TEST_IP` to the host's non-loopback IPv4 address for the receiver tests. [Receiver test commands](docs/runbook.md#3-ローカル受信側の回帰試験)
 
 Pass the directory of a Node.js distribution with npm as the final argument to include a local HTTPS registry test with an empty cache. The test executable maps `allowed.test` to the controlled receiver. The ordinary build uses the system resolver and checks that the destination address is public.
 
-On macOS, install the Xcode command-line tools and run `python3 -B tests/macos-ipc.py target/debug/veil-tell` to test Mach and XPC. The harness keeps the receiver logs and JSON reports.
+On macOS, install the Xcode command-line tools and run `target/debug/examples/macos_ipc target/debug/veil-tell` to test Mach and XPC. The harness keeps the receiver logs and JSON reports.
 
 [MIT license](LICENSE) · [Report a vulnerability](SECURITY.md#security-policy) · [macOS and Ubuntu runbook (Japanese)](docs/runbook.md)
 
-[Design](docs/design.md) · [Linux experiments](experiments/linux-egress/README.md) · [macOS experiments](experiments/macos-egress/README.md)
+[Design](docs/design.md) · [Linux experiments](experiments/linux-egress/README.md) · [macOS experiments](experiments/macos-egress/README.md) · [Closed-environment harness](experiments/bypass-matrix/README.md) · [Optional sudo tier (outside binary)](experiments/sudo-tier/README.md)
 
 ## Other CI systems and local hooks
 

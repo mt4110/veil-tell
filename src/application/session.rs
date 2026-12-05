@@ -20,6 +20,7 @@ pub(crate) const SHIM_MODE: &str = "__veil_tell_shim";
 const SHIMS: &[&str] = &[
     "npm", "npx", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "cargo", "curl", "wget", "git",
 ];
+const RUNTIME_SHIMS: &[&str] = &["python", "python3", "node", "deno", "go", "sh", "bash"];
 const LINE: usize = 65536;
 const DAY: u64 = 10 * 1024 * 1024;
 
@@ -86,10 +87,28 @@ pub fn agent_env(args: &[OsString]) -> Result<u8> {
 }
 
 pub(super) fn install_shims() -> Result<PathBuf> {
-    let shims = directory("shims")?;
+    install_shim_set("shims", SHIMS)
+}
+
+pub(super) fn install_runtime_shims() -> Result<PathBuf> {
+    let mut names: Vec<&str> = SHIMS.to_vec();
+    names.extend_from_slice(RUNTIME_SHIMS);
+    install_shim_set("shims-runtimes", &names)
+}
+
+pub(super) fn shimmed_command_names(include_runtimes: bool) -> Vec<String> {
+    let mut out: Vec<String> = SHIMS.iter().map(|s| (*s).to_string()).collect();
+    if include_runtimes {
+        out.extend(RUNTIME_SHIMS.iter().map(|s| (*s).to_string()));
+    }
+    out
+}
+
+fn install_shim_set(dir_name: &str, names: &[&str]) -> Result<PathBuf> {
+    let shims = directory(dir_name)?;
     let exe = std::env::current_exe()?.canonicalize()?;
     let staging = tempfile::tempdir_in(&shims)?;
-    for name in SHIMS {
+    for name in names {
         let link = shims.join(name);
         if fs::read_link(&link).ok().as_ref() == Some(&exe) {
             continue;
@@ -105,7 +124,7 @@ pub fn shim_name(program: &std::ffi::OsStr) -> Option<&str> {
     Path::new(program)
         .file_name()?
         .to_str()
-        .filter(|s| SHIMS.contains(s))
+        .filter(|s| SHIMS.contains(s) || RUNTIME_SHIMS.contains(s))
 }
 
 pub fn shim(name: &str, args: &[OsString]) -> Result<u8> {
@@ -121,6 +140,12 @@ pub fn shim(name: &str, args: &[OsString]) -> Result<u8> {
         std::env::split_paths(&path)
             .filter(|dir| dir.join(name).canonicalize().ok().as_ref() != Some(&executable)),
     )?;
+    if std::env::var_os("VEIL_TELL_ISOLATED").is_some_and(|v| v == "1") {
+        let mut passthrough = std::process::Command::new(name);
+        passthrough.args(args).env("PATH", filtered);
+        crate::agent::restore_upstream(&mut passthrough);
+        return Err(passthrough.exec().into());
+    }
     let mut launch = std::process::Command::new(executable);
     launch
         .args([SHIM_MODE, name])
@@ -379,6 +404,12 @@ pub fn append(
     } else if let Some(name) = agent_name() {
         record["agent"] = json!({"name":name,"confidence":"inferred"});
     }
+    if let Some(fb) = report.and_then(|r| r.backend_fallback) {
+        record["backend_fallback"] = fb.into();
+    }
+    if report.is_some_and(|r| r.nss_attempts.is_some()) {
+        record["nss_attempts"] = json!([]);
+    }
     let mut length = serde_json::to_vec(&record)?.len();
     if length > LINE / 2 {
         record["argv"] = json!([scrub(&args[0].to_string_lossy()), "***"]);
@@ -419,6 +450,19 @@ pub fn append(
         }
         for d in report.direct_attempts.iter().flatten() {
             add("direct_attempts", serde_json::to_value(d)?)?;
+        }
+        if let Some(nss) = &report.nss_attempts {
+            for d in nss {
+                add("nss_attempts", serde_json::to_value(d)?)?;
+            }
+        }
+        if let Some(sampled) = &report.sampled_observations {
+            let val = serde_json::to_value(sampled)?;
+            if length + serde_json::to_vec(&val)?.len() + 64 < LINE {
+                record["sampled_observations"] = val;
+            } else {
+                record["truncated"] = true.into();
+            }
         }
     }
     let mut bytes = serde_json::to_vec(&record)?;
@@ -536,13 +580,41 @@ pub fn show(args: &[OsString]) -> Result<u8> {
             } else {
                 ""
             };
+            let fallback = r["backend_fallback"]
+                .as_str()
+                .map(|fb| format!("  backend={fb}(fallback)"))
+                .unwrap_or_default();
             println!(
-                "{}  {prefix}{}  exit {}",
+                "{}  {prefix}{}  exit {}{fallback}",
                 r["clock"].as_str().unwrap_or(""),
                 command,
                 r["exit_code"]
             );
-            for key in ["destinations", "attempted", "direct_attempts"] {
+            if let Some(notice) = unobserved_line(&r["coverage"]) {
+                println!("          {notice}");
+            }
+            if let Some(obs) = r.get("sampled_observations") {
+                for p in obs["proxy_env_missing"].as_array().into_iter().flatten() {
+                    println!(
+                        "          ! proxy_env_missing: {} (pid {})",
+                        p["comm"].as_str().unwrap_or(""),
+                        p["pid"]
+                    );
+                }
+                for p in obs["unshimmed_exec"].as_array().into_iter().flatten() {
+                    println!(
+                        "          ! unshimmed_exec: {} (pid {})",
+                        p["comm"].as_str().unwrap_or(""),
+                        p["pid"]
+                    );
+                }
+            }
+            for key in [
+                "destinations",
+                "attempted",
+                "nss_attempts",
+                "direct_attempts",
+            ] {
                 for d in r[key].as_array().into_iter().flatten() {
                     let host = d["host"].as_str().unwrap_or("");
                     let new = if d["new"] == true { " [new]" } else { "" };
@@ -553,6 +625,8 @@ pub fn show(args: &[OsString]) -> Result<u8> {
                             d["port"],
                             d["attempts"]
                         );
+                    } else if key == "nss_attempts" {
+                        println!("          ✗ {host}  NSS DNS ×{}", d["attempts"]);
                     } else if key == "attempted" {
                         println!("          ✗ {host}  DNS ×{}{new}", d["attempts"]);
                     } else {
@@ -600,6 +674,20 @@ pub fn show(args: &[OsString]) -> Result<u8> {
         }
     }
     Ok(0)
+}
+
+fn unobserved_line(coverage: &Value) -> Option<String> {
+    let mut parts = Vec::new();
+    for (key, label) in [
+        ("direct_attempt_destinations", "direct"),
+        ("dns_attempts", "dns"),
+    ] {
+        if let Some(val @ ("not_observed" | "sampled")) = coverage.get(key).and_then(Value::as_str)
+        {
+            parts.push(format!("{label}={val}"));
+        }
+    }
+    (!parts.is_empty()).then(|| format!("⚠ 未観測 / unobserved: {}", parts.join(", ")))
 }
 
 fn agent_name() -> Option<String> {
@@ -680,5 +768,22 @@ mod redaction_tests {
         for value in ["abc", "X-Key", "payload", "/path"] {
             assert!(!rendered.contains(value));
         }
+    }
+
+    #[test]
+    fn unobserved_line_formats_only_missing_or_sampled_coverage() {
+        let full = json!({
+            "direct_attempt_destinations": "ip_port",
+            "dns_attempts": "node_dns_lookup_hook"
+        });
+        assert!(unobserved_line(&full).is_none());
+
+        let partial = json!({
+            "direct_attempt_destinations": "not_observed",
+            "dns_attempts": "sampled"
+        });
+        let text = unobserved_line(&partial).unwrap();
+        assert!(text.contains("direct=not_observed"));
+        assert!(text.contains("dns=sampled"));
     }
 }

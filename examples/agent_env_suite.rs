@@ -490,7 +490,7 @@ pub fn trial(fixture: &Path, node_root: &Path, cache: bool) {
         let script = format!("{setup}\nexec \"$@\"");
         let mut c = Command::new("/bin/sh");
         c.args(["-c", &script, "test"])
-            .args(&from_stdin)
+            .args(from_stdin)
             .current_dir(&project)
             .env_clear();
         for (k, v) in &base_env {
@@ -537,8 +537,13 @@ pub fn trial(fixture: &Path, node_root: &Path, cache: bool) {
     let blocked_code = blocked.status.code().unwrap();
     let log_text = fs::read_to_string(&log_path).unwrap();
     let last: Value = serde_json::from_str(log_text.lines().last().unwrap()).unwrap();
+    let unobserved_line = if cfg!(target_os = "macos") {
+        "          ⚠ 未観測 / unobserved: direct=not_observed\n"
+    } else {
+        ""
+    };
     let golden = format!(
-        "{}  curl -fsS https://fixture.local  exit {blocked_code}\n          ✗ fixture.local:443  ×1  0 B  non_public_destination\n",
+        "{}  curl -fsS https://fixture.local  exit {blocked_code}\n{unobserved_line}          ✗ fixture.local:443  ×1  0 B  non_public_destination\n",
         last["clock"].as_str().unwrap()
     );
     let blocked_log = String::from_utf8(
@@ -695,7 +700,7 @@ const {execFileSync} = require('node:child_process');
     assert!(req_lines.iter().any(|l| l == "/api?key=private-query"));
     assert_eq!(
         parent_row["coverage"]["direct_attempt_destinations"],
-        "not_observed"
+        "sampled"
     );
     for secret_str in [
         "private prompt",
@@ -784,7 +789,9 @@ fn check_linux_stdin() -> ! {
         assert_eq!(st.st_mode & libc::S_IFMT, libc::S_IFREG);
         let mut vfs: libc::statvfs = std::mem::zeroed();
         assert_eq!(libc::fstatvfs(0, &mut vfs), 0);
-        assert_ne!(vfs.f_flag & (libc::ST_RDONLY as u64), 0);
+        #[allow(clippy::unnecessary_cast)]
+        let rdonly = libc::ST_RDONLY as u64;
+        assert_ne!(vfs.f_flag & rdonly, 0);
         assert_eq!(libc::lseek(0, 0, libc::SEEK_CUR), 7);
         let mut buf = [0u8; 3];
         assert_eq!(libc::read(0, buf.as_mut_ptr().cast(), 3), 3);

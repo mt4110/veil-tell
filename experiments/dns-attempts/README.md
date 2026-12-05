@@ -33,3 +33,14 @@ The Debian VM used ptrace_scope=0. On Ubuntu 26.04.1 x86_64, kernel
 recorded one denied 192.0.2.1:443 attempt and two 127.0.0.1:53 attempts
 after the startup change. If ancestor reads are denied by kernel policy,
 the CLI leaves direct coverage unobserved and retains network isolation.
+
+2026-12-05 (D01 glibc NSS measurement): Ubuntu 26.04.1 LTS x86_64, kernel
+7.0.0-44-generic, glibc 2.43, bubblewrap 0.11.1 (`--unshare-user --disable-userns
+--unshare-net --cap-drop ALL --new-session`). Binding a test `libnss_hesiod.so.2`
+over `/usr/lib/x86_64-linux-gnu/libnss_hesiod.so.2` alongside a custom
+`/etc/nsswitch.conf` (`hosts: hesiod`) captured hostname lookups even under
+`/usr/bin/env -i PATH=/usr/bin:/bin` (`curl` via `_nss_hesiod_gethostbyname4_r`,
+`getent hosts` via `_nss_hesiod_gethostbyname2_r`, zero `LD_LIBRARY_PATH`, zero
+`sudo`). Binding a new file path directly into `--ro-bind /usr` fails (`EROFS`),
+and static `CGO_ENABLED=0` Go `net.LookupHost` still bypasses NSS (`0` hits),
+confirming D01 (`nss_attempts`) only covers glibc NSS callers.

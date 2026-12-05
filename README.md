@@ -8,12 +8,18 @@
 
 ```sh
 veil-tell agent -- claude
-# veil-tell agent -- codex
+# veil-tell agent --isolated --agent-profile codex -- codex
+# veil-tell agent --isolated --agent-profile claude --emit-policy ../state/agent-policy.toml -- claude
 # veil-tell agent -- agent    # Cursor CLI
 veil-tell log --today
 ```
 
-`agent --` は隔離せず、HTTPS 環境プロキシを使うクライアントの CONNECT（443 番）を observe します。終了時のセッション行には、宛先へ送信したバイト数と接続回数が入ります。起動引数、プロンプト、認証ヘッダー、TLS の中身は保存しません。同じプロキシを継承した子プロセスの通信もこの行に含まれます。npm や curl など12個の shim は自動で PATH に入り、shim 経由のコマンドはそれぞれ別の行に記録されます。`veil-tell log --today --only-blocked` で拒否だけを確認できます。
+`agent --`（非隔離）は HTTPS 環境プロキシを使うクライアントの CONNECT（443 番）を observe し、250ms ごとに子孫プロセス・ソケットをサンプリングします。より強い遮断が必要な場合は **`veil-tell agent --isolated`** を使います。Linux では bubblewrap + seccomp + netns、macOS では `sandbox-exec` の下でエージェント本体を起動し、プロキシ外への生通信・UDP・直打ち DNS を OS 側で遮断します（隔離失敗時は proxy に落とさず終了コード `125` で停止します）。`--agent-profile codex|claude|cursor|antigravity` で認証用環境変数と設定の一時 HOME コピーを指定でき、`--emit-policy` で保留ルール付きドラフト、`--policy` で `restrict` 制限へ移行できます。macOS の `sandbox-exec` では `(deny mach-lookup mach-register)` を維持しているため、Keychain や Mach IPC に依存するログインフロー・内蔵ブラウザは未対応（API キー環境変数での利用を推奨）となります。
+
+| CLI / 構成 | Linux (`--isolated`) | macOS (`--isolated`) | 備考 |
+| --- | --- | --- | --- |
+| 模擬 API（環境変数 API キー） | 動作（直接試行は `direct_attempts` 記録） | 動作（直接試行は `EPERM` で拒否） | 本番 API キーでもプロファイル経由で一時 HOME に分離 |
+| Keychain / Mach 依存 CLI | ― | 未対応（Mach lookup 拒否のため） | API キー環境変数または `$HOME` 配下設定ファイルで代替 |
 
 直接接続、`NO_PROXY` 対象、独自のプロキシ設定、別プロセスで既に起動中の GUI はセッションの観測範囲外になり得ます。宛先が空なら、記録した CONNECT は 0 件です。上流がある場合は `http://` の CONNECT プロキシに対応します。
 
@@ -168,16 +174,17 @@ veil-tell restrict --backend isolated --policy "$demo_dir/state/npm.toml" \
 
 ## 観測範囲と既知の弱点
 
-- **ローカルプロキシに届いた HTTP CONNECT を記録します。** プロキシ方式では直接通信も可能で、その試行先は観測範囲外です。
-- **隔離モードでは Node.js の名前解決の試みも記録します。** `coverage.dns_attempts` が `node_dns_lookup_hook` の場合に限ります。システムリゾルバや IP 直打ちの試みは範囲外です。[詳細](docs/dns-attempts.md)
+- **ローカルプロキシに届いた HTTP CONNECT を記録します。** プロキシ方式では直接通信も可能で、その試行先は観測範囲外です。`agent` モードでは実行中のみ 250ms 間隔で同一 UID 子孫プロセスとソケットをサンプリングし、`coverage.direct_attempt_destinations = "sampled"` として `proxy_env_missing`・`unshimmed_exec`・持続ソケットを記録します（100ms 未満の短命接続や非接続 UDP の宛先、macOS で SIP / Hardened Runtime により環境変数が読めないプロセスは取りこぼし得るため完全観測ではありません）。`--shim-runtimes` を付けると `python` / `node` / `go` / `sh` / `bash` 等も shim 対象に含められます（既定ではオフ）。`veil-tell log`・`agent` 完了時出力・`summary` は `direct_attempt_destinations` や `dns_attempts` が `not_observed` / `sampled` の場合やプロキシへフォールバックした場合（`backend=proxy(fallback)`）に未観測を明示します。`--strict-coverage` を付けると、直接通信の観測が得られない構成では子を起動する前に終了コード `125` で停止します。
+- **隔離モードでは Node.js と Linux glibc NSS の名前解決の試みを記録します。** Node.js の `dns.lookup` フックは `attempted` に記録します（`coverage.dns_attempts` は `node_dns_lookup_hook`）。Linux 隔離では既定（`--dns-sensor auto`）で専用の `/etc/nsswitch.conf`（`hosts: hesiod`）と `libnss_hesiod.so.2` を非特権・`LD_LIBRARY_PATH` なしで `--ro-bind` し、`env -i` 下の `curl` / `getent` 等の glibc NSS 経由の名前解決を `nss_attempts` に記録して即否定応答（外部非転送）を返します（`coverage.dns_attempts = "glibc_nss"`、`off` で無効化、`required` で未対応・非隔離時に終了コード `125`）。ただし pure Go（`CGO_ENABLED=0`）・静的バイナリ・独自 UDP/TCP:53 送信・IP 直打ちは glibc NSS を通らないため `nss_attempts` の対象外です（OS 隔離下では `direct_attempts` に IP:ポートが記録・遮断されます）。[詳細](docs/dns-attempts.md) また、`observe` / `agent` で怪しい高エントロピー名やサブドメイン急増を検出すると `suspicious_name` を記録し、`--no-resolve-suspicious` 指定時は名前解決や上流中継の前に `403` で遮断します（`ci` / `restrict` では既定で未知ホストを解決しません）。
 - **隔離モードは OS 側で直接通信を制限します。** Linux では seccomp 通知が使えると `coverage.direct_attempt_destinations = "ip_port"` になります。未対応なら `not_observed`、記録上限到達時は `incomplete` を返します。
-- **許可したホスト経由の持ち出しは残ります。** 送信量を比較でき、CI または明示的な制限では上限超過でトンネルを閉じます。上限までのデータは届き得ます。 [送信量のしきい値と範囲](docs/volume-limits.md) たとえば、子プロセスが使える認証情報や公開アップロード機能を通じて、許可済みの GitHub や npm レジストリへ秘密情報を送れる場合があります。プロキシは TLS を終端せず、HTTP メソッド、URL パス、本文は観測・制御の範囲外です。ホストの許可は、そのホストへのトンネルを許可します。
+- **許可したホスト経由の持ち出しは残ります。** 送信量を比較でき、CI または明示的な制限では上限超過でトンネルを閉じます。上限までのデータは届き得ます。 [送信量のしきい値と範囲](docs/volume-limits.md) 許可ルールに `direction = "download"` を指定すると下り主体の宛先に対する過剰な送信（64 KiB 超かつ受信量の 0.2 倍超）を検知・遮断でき、TLS ClientHello の SNI と CONNECT 先ホストの不一致（`sni_mismatch`）も復号なしで記録・遮断（`restrict` / `ci` / `--deny-sni-mismatch`）できます。たとえば、子プロセスが使える認証情報や公開アップロード機能を通じて、許可済みの GitHub や npm レジストリへ秘密情報を送れる場合があります。プロキシは TLS を終端せず、HTTP メソッド、URL パス、本文は観測・制御の範囲外です。ホストの許可は、そのホストへのトンネルを許可します。
 
 | 隔離中の観測 | Linux | macOS |
 | --- | --- | --- |
 | プロキシに届く HTTP CONNECT | ホスト名とポート | ホスト名とポート |
-| 対応する Node.js の名前解決 | ホスト名を記録して拒否 | ホスト名を記録して拒否 |
-| curl・Python・Go・Rust のシステムリゾルバ、IP 直打ち | 通知時は IP・ポート・件数。DNS 質問名は未観測 | 直接通信の試行先・件数は未観測 |
+| 対応する Node.js の名前解決 | ホスト名を `attempted` に記録して拒否 | ホスト名を `attempted` に記録して拒否 |
+| glibc NSS 経由の名前解決（`curl`・`getent` 等） | ホスト名を `nss_attempts` に記録して即否定応答（`glibc_nss`） | 名前は未観測（システムリゾルバは対象外） |
+| pure Go（`CGO_ENABLED=0`）・静的バイナリ・IP 直打ち | 通知時は IP・ポート・件数（`direct_attempts`）。DNS 質問名は未観測（`nss_attempts` 対象外） | 直接通信の試行先・件数は未観測 |
 
 `CI=true veil-tell npm install` は隔離と既存の基準を使い、新規 CONNECT や観測できた新規名前解決の試行で `21` を返します。ローカルの短い形式は観測した試行だけを理由に失敗させません。明示的な `observe --baseline FILE` は送信量の異常を記録して `21` を返し、制限による切断は `22` を返します。少量ずつの送信や実行をまたぐ累計は比較範囲外です。
 
@@ -242,18 +249,18 @@ sudo apt install bubblewrap
 ```sh
 cargo test --locked
 cargo build --locked --examples --bins
-python3 -B tests/receivers.py target/debug/veil-tell target/debug/examples/receiver_cli
+target/debug/examples/receivers_suite target/debug/veil-tell target/debug/examples/receiver_cli
 ```
 
 Ubuntu で受信試験を実行するときは、ホストの IPv4 を `VEIL_TELL_TEST_IP` に指定します。 [受信試験の手順](docs/runbook.md#3-ローカル受信側の回帰試験)
 
 最後に Node.js と npm の配布ディレクトリを渡すと、空のキャッシュを使うローカル HTTPS レジストリ試験も実行します。試験用の実行ファイルだけが `allowed.test` を試験受信口へ接続します。通常ビルドはシステムリゾルバを使い、接続先が公開アドレスかを検査します。
 
-macOS の Mach/XPC 試験は、Xcode コマンドラインツールを用意し、`python3 -B tests/macos-ipc.py target/debug/veil-tell` で実行できます。受信ログと JSON が残ります。
+macOS の Mach/XPC 試験は、Xcode コマンドラインツールを用意し、`target/debug/examples/macos_ipc target/debug/veil-tell` で実行できます。受信ログと JSON が残ります。
 
 [MIT ライセンス](LICENSE) · [脆弱性の報告](SECURITY.md) · [macOS・Ubuntu の再現手順](docs/runbook.md)
 
-[設計書](docs/design.md) · [Linux の実験](experiments/linux-egress/README.md) · [macOS の実験](experiments/macos-egress/README.md)
+[設計書](docs/design.md) · [Linux の実験](experiments/linux-egress/README.md) · [macOS の実験](experiments/macos-egress/README.md) · [閉域検証ハーネス](experiments/bypass-matrix/README.md) · [任意の sudo 階層（本体外）](experiments/sudo-tier/README.md)
 
 ## その他の CI とローカルフック
 

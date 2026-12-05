@@ -8,6 +8,8 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+#[path = "coverage_notice.rs"]
+mod coverage_notice;
 #[path = "summary_findings.rs"]
 mod findings;
 use findings::{
@@ -216,10 +218,7 @@ fn append_metadata(lines: &mut Vec<String>, report: &Value, metadata: &SummaryMe
         .and_then(|s| s.get("exit_code"))
         .and_then(Value::as_i64)
         .map_or_else(|| "?".to_string(), |c| c.to_string());
-    let backend = report
-        .get("backend")
-        .and_then(Value::as_str)
-        .unwrap_or("?");
+    let backend = report.get("backend").and_then(Value::as_str).unwrap_or("?");
     let isolation = report
         .get("isolation")
         .and_then(Value::as_str)
@@ -296,6 +295,8 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
 
     let mut lines = Vec::new();
 
+    let notices = coverage_notice::collect_notices(report);
+
     if findings.is_empty()
         && incomplete_reasons.is_empty()
         && run_reason == "completed"
@@ -305,6 +306,9 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
             "OK (quiet): No new destinations, blocked attempts, or volume anomalies / 新しい送り先・止めた試み・送信量の異常はありません"
                 .to_string(),
         );
+        for notice in notices {
+            lines.push(notice);
+        }
         return SummaryResult {
             markdown: lines.join("\n"),
             should_comment: false,
@@ -342,9 +346,7 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
                 .and_then(|s| s.get("exit_code"))
                 .and_then(Value::as_i64)
                 .map_or_else(|| "?".to_string(), |c| c.to_string());
-            lines.push(
-                "### veil-tell check incomplete / 比較・観測が完了していません".to_string(),
-            );
+            lines.push("### veil-tell check incomplete / 比較・観測が完了していません".to_string());
             lines.push(String::new());
             lines.push(format!(
                 "- **Run reason**: {} (exit {})",
@@ -364,6 +366,9 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
                     .to_string(),
             );
         }
+        for notice in notices {
+            lines.push(format!("- {notice}"));
+        }
         append_metadata(&mut lines, report, metadata);
         return SummaryResult {
             markdown: lines.join("\n"),
@@ -381,7 +386,7 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
         let attr_short = format_attribution_short(&entry.attribution);
         let traffic_short = if entry.kind == "Direct IP" {
             format!("{} 回", entry.attempts)
-        } else if entry.kind == "Attempted DNS" {
+        } else if entry.kind.starts_with("Attempted DNS") {
             format!("試行 {} 回", entry.attempts)
         } else {
             format!("転送 {}", format_bytes(entry.sent_bytes))
@@ -423,6 +428,7 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
     if comp_status == Some("skipped") {
         notes.push("Baseline comparison was skipped (`comparison.status=skipped`).".to_string());
     }
+    notes.extend(notices);
     if !notes.is_empty() {
         lines.push(String::new());
         for note in notes {
@@ -518,7 +524,7 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
                     .get(&(host_only, port_val, canonical_json_key(source)))
                     .cloned()
                     .unwrap_or_else(|| matching_lock_change(changes, package))
-            } else if entry.kind == "Attempted DNS" {
+            } else if entry.kind.starts_with("Attempted DNS") {
                 evidence
                     .get(&(host_only, None, canonical_json_key(source)))
                     .cloned()
@@ -561,7 +567,11 @@ pub fn analyze_report(report: &Value, metadata: &SummaryMetadata) -> SummaryResu
                 lock_str,
                 traffic_str,
             ];
-            let rendered_cells = values.iter().map(|v| cell(v)).collect::<Vec<_>>().join(" | ");
+            let rendered_cells = values
+                .iter()
+                .map(|v| cell(v))
+                .collect::<Vec<_>>()
+                .join(" | ");
             lines.push(format!("| {rendered_cells} |"));
             rows += 1;
         }
@@ -648,7 +658,11 @@ fn write_github_output(path: &Path, result: &SummaryResult) -> Result<()> {
     writeln!(
         fh,
         "should_comment={}",
-        if result.should_comment { "true" } else { "false" }
+        if result.should_comment {
+            "true"
+        } else {
+            "false"
+        }
     )?;
     writeln!(
         fh,

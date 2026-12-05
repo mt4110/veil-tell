@@ -67,7 +67,7 @@ CI ジョブの要約・ローカル履歴に共通の判定を置く。通常�
 | 0.8 AI エージェントの番人 | `agent --`、`agent-env`、12個の PATH shim、ローカル履歴が公開済み | 並行セッションの親子識別、観測範囲と帰属理由、実 CLI 別の検証。親セッションの CONNECT は共有プロキシ利用者を含む |
 | 1.0 約束を固める | 基準 JSON v1、実行 JSON v1、`verify` 専用 JSON、CI の終了判定がある | 入力と出力の互換方向、意味の変更、旧 reader への戻し方を明文化し、独立した利用側で検証 |
 
-事実の起点は [CHANGELOG](../CHANGELOG.md)、[実測デモ](../README.md)、[Action](../action.yml)、[現行の npm テンプレート](../examples/github-actions/veil-tell-npm.yml)、[パッケージマネージャー試験](../tests/package_managers.py)、[DNS 実験](../experiments/dns-attempts/README.md)。以降の「設計」「候補」「受け入れ例」は将来の動作を示す。
+事実の起点は [CHANGELOG](../CHANGELOG.md)、[実測デモ](../README.md)、[Action](../action.yml)、[現行の npm テンプレート](../examples/github-actions/veil-tell-npm.yml)、[パッケージマネージャー試験](../examples/package_managers_suite.rs)、[DNS 実験](../experiments/dns-attempts/README.md)。以降の「設計」「候補」「受け入れ例」は将来の動作を示す。
 
 ## 2. 着手順、担当、完了の判定
 
@@ -108,7 +108,7 @@ CI ジョブの要約・ローカル履歴に共通の判定を置く。通常�
 
 P01/P02 は利用者の実ディレクトリのコピーまたは一時 fixture から、同じ初期状態の通常実行群と隔離実行群を作る。(1) 通常導入した依存と成果物で代表コマンドが動くか確認、(2) 冷・温キャッシュを分けて実行、(3) 同じ凍結 lock でもう一度通常実行、(4) 実際に依存を読み込み、必要な実行ファイルを起動する。CLI 本来の正常な install によるファイル更新は通常実行群を基準とし、lock・設定・意図せぬ置換・外部 store・成果物の所在を比較する。事前検査で拒否するケースは、子の未起動マーカー、既存ツリーと設定の前後ダイジェスト、旧依存の実行成功をセットで残す。失敗した install の途中変更全般を自動復元する約束にはしない。
 
-レジストリ配布物に由来する検証には、版と期待 digest を固定した再配布可能な fixture と、各マネージャーが生成したロックを使う。正常・同一版で digest が異なる・欠落・複数版・形式外を作り分ける。表現できる証拠は lock の比較までである。lock 証拠を取れない場合も、観測済みの宛先と子の失敗理由は保存する。以前の pnpm の事前拒否、Corepack、ダウンロードした成果物の再利用、`accept` の復帰、shim stdin の挙動は既存試験を拡張する。[マネージャー試験](../tests/package_managers.py) · [ロックの読み取り](../src/lockfile.rs) · [導入と復旧](runbook.md)
+レジストリ配布物に由来する検証には、版と期待 digest を固定した再配布可能な fixture と、各マネージャーが生成したロックを使う。正常・同一版で digest が異なる・欠落・複数版・形式外を作り分ける。表現できる証拠は lock の比較までである。lock 証拠を取れない場合も、観測済みの宛先と子の失敗理由は保存する。以前の pnpm の事前拒否、Corepack、ダウンロードした成果物の再利用、`accept` の復帰、shim stdin の挙動は既存試験を拡張する。[マネージャー試験](../examples/package_managers_suite.rs) · [ロックの読み取り](../src/domain/lockfile.rs) · [導入と復旧](runbook.md)
 
 ## 4. 0.6 の Actions テンプレート
 
@@ -183,13 +183,13 @@ Ubuntu の既存例には bwrap がない場合に sudo でインストールす
 子の IP 直接試行   → 既存の OS 隔離     → 対応 Linux では IP:port を記録（段階 A）
 ```
 
-段階 A はシステムリゾルバの接続先が `127.0.0.1:53` だったことを記録できる。ここで接続を止めると後続の DNS 質問はまだ送られていない。Ubuntu 26.04.1 の既定 AppArmor と bwrap 0.11.1 では隔離内 UDP/53 の bind が EACCES、高位ポートでの合成試験では NXDOMAIN、ホスト側模擬受信は対照1・隔離0だった。高位ポートを指定した専用クライアントの成功だけでは、標準リゾルバの経路は成立しない。[実験記録](../experiments/dns-attempts/README.md) · [DNS の現行仕様](dns-attempts.md) · [段階 A の処理](../src/linux_notify.rs)
+段階 A はシステムリゾルバの接続先が `127.0.0.1:53` だったことを記録できる。ここで接続を止めると後続の DNS 質問はまだ送られていない。Ubuntu 26.04.1 の既定 AppArmor と bwrap 0.11.1 では隔離内 UDP/53 の bind が EACCES、高位ポートでの合成試験では NXDOMAIN、ホスト側模擬受信は対照1・隔離0だった。高位ポートを指定した専用クライアントの成功だけでは、標準リゾルバの経路は成立しない。[実験記録](../experiments/dns-attempts/README.md) · [DNS の現行仕様](dns-attempts.md) · [段階 A の処理](../src/infrastructure/linux_notify.rs)
 
 **D01 の判断手順**。候補の Linux で、非 setuid bwrap、UID、カーネル、ユーザー名前空間・LSM の実効条件を記録する。隔離内の信頼する中継が使えるポートを子の起動前に確かめ、実際の標準リゾルバがそこに到達するかを測る。第一候補は専用 netns の loopback:53 で UDP/TCP とも bind できる既定構成。隔離専用 resolv.conf は読み取り専用で渡し、利用するアドレスファミリーを明記する。段階 A の既存の一律 :53 拒否との調整は、受付の準備を確認できた内部の正確な宛先に限って設計する。ホストの DNS・別の loopback サービス・外部上流へ接続する経路を増やさない。導入先の sudo・capability 追加・LSM 緩和を成立条件にしない。既定の Ubuntu で不成立ならそれ自体を対応表に残す。
 
 **D01 の実測記録と代替方式（2026-11-21、先行実験ブランチ確認済み）**。Ubuntu x86_64 と Debian aarch64 の双方で、新しい netns における一般ユーザーの UDP/TCP 53 bind は拒否され、独立受信機でも隔離時は A/AAAA 各 0 件・前後対照各 1 件だったため、53 番 bind 前提の段階 B は両環境で保留となった。一方、**glibc NSS に届く名前解決要求**は 53 番を開かずに非特権で名前を記録できること（`nss_attempts`）が Python と配布版 curl で確認されており、実用性と sudo 不要原則の両面から Linux 向け拡張の有力な柱とする。ただし glibc NSS を通らない静的バイナリ（pure Go リゾルバ等）は記録できないため、**未観測経路を安全側に倒して明示（`not_observed` と対照表）し、取れる範囲を誇張しない**方針を貫く。
 
-**D02 の利用側インターフェース案**。Linux isolated のセンサー選択を off（段階 A まで）、auto（受付を準備できた場合に観測）、required（受付必須）の3状態にする。別に「段階 B を比較するか」を選ぶ。比較を有効にするときは required とレビュー済みの B 用基準を要求する。基準の指定があるのに coverage が異なる場合は子起動前に 125。旧コマンドの比較条件は維持する。実装箇所は [Linux の中継と起動](../src/linux.rs)、[既存の Node hook](../src/node_dns.cjs)、[記録の回収](../src/lib.rs)。D01 の実験後に公開 CLI の綴りと既定のセンサー選択を決める。
+**D02 の利用側インターフェース案**。Linux isolated のセンサー選択を off（段階 A まで）、auto（受付を準備できた場合に観測）、required（受付必須）の3状態にする。別に「段階 B を比較するか」を選ぶ。比較を有効にするときは required とレビュー済みの B 用基準を要求する。基準の指定があるのに coverage が異なる場合は子起動前に 125。旧コマンドの比較条件は維持する。実装箇所は [Linux の中継と起動](../src/infrastructure/linux.rs)、[既存の Node hook](../src/infrastructure/node_dns.cjs)、[記録の回収](../src/lib.rs)。D01 の実験後に公開 CLI の綴りと既定のセンサー選択を決める。
 
 **D02 の寿命とデータ**。監督側が受付作成→bind→正常応答の自己確認→子を1回起動→記録の回収→終了処理の順で所有する。自己確認の質問名と予算を子用集計から除外し、子の開始時は記録・予算消費ともゼロとする。DNS を一切使わない子で質問数0を確かめる。受付は質問の正規名と回数を記録し、許可した形式の質問にはローカルの否定応答を返す。ホストのリゾルバを呼ばず、再帰・転送・キャッシュ共有は行わない。UDP と長さ付き TCP、A/AAAA、大小文字・末尾ドット、重複問い合わせ、切断、不正な長さ・圧縮参照を試す。通常の対応条件は標準リゾルバを通した試験で決める。[DNS メッセージ形式](https://www.rfc-editor.org/rfc/rfc1035.html) · [DNS over TCP](https://www.rfc-editor.org/rfc/rfc7766.html)
 
@@ -209,11 +209,11 @@ Ubuntu の既存例には bwrap がない場合に sudo でインストールす
 | IP 直指定、IPv4/IPv6 | 段階 A が使える環境で実際の IP:port。B の名との因果を推定しない。片方の family しか通らなければ明記 | 外側の到達可否と、子側の JSON が表す範囲を別欄にする。直接宛先・件数は現行 `not_observed` |
 | 未対応・途中停止・大量・不正入力・同時実行 | 通知不能 Linux、:53 bind 不可、途中停止と上限、無害な異常入力でも隔離・資源制限・125の規約が保たれる | Seatbelt と named Mach 制限を維持。OS 更新で試験が再現できない行は未確認へ戻す |
 
-D03 の出力は README 日英の「手段・到達可否・取れる名前・帰属・実測環境」の表と、再実行可能な対照手順。macOS 27.2 での curl/Python の名前欠測、mDNSResponder の制約、既存の IPC 受信側試験を起点にする。これだけで macOS のあらゆる経路を遮断できたとは判定しない。[macOS と Linux の記録](dns-attempts.md) · [macOS IPC 試験](../tests/macos-ipc.py) · [受信側の回帰試験](../tests/receivers.py)
+D03 の出力は README 日英の「手段・到達可否・取れる名前・帰属・実測環境」の表と、再実行可能な対照手順。macOS 27.2 での curl/Python の名前欠測、mDNSResponder の制約、既存の IPC 受信側試験を起点にする。これだけで macOS のあらゆる経路を遮断できたとは判定しない。[macOS と Linux の記録](dns-attempts.md) · [macOS IPC 試験](../examples/macos_ipc.rs) · [受信側の回帰試験](../examples/receivers_suite.rs)
 
 ## 7. 0.8 は「どのエージェントの、どの操作か」を追う
 
-`agent -- COMMAND` は非隔離の親にローカル HTTPS 環境プロキシを設定し、そのプロキシに届いた CONNECT を受ける。PATH にある12個の shim は、対応コマンドを個別に記録する。`agent-env` は shim を利用するシェル用の入口。親行は同じプロキシを使う子孫を含み、透過的なプロセス別計測ではない。現行の子行は祖先のプロセス名による推定を持つ場合がある。実 Codex CLI の macOS 証拠はローカル模擬 API に対する1ターン。Claude/Cursor や有償 API の実通信へ一般化しない。[親の起動](../src/agent.rs) · [shim・履歴](../src/session.rs) · [実測範囲](../README.md#codex-本体の通信macos-実測)
+`agent -- COMMAND` は非隔離の親にローカル HTTPS 環境プロキシを設定し、そのプロキシに届いた CONNECT を受ける。PATH にある12個の shim は、対応コマンドを個別に記録する。`agent-env` は shim を利用するシェル用の入口。親行は同じプロキシを使う子孫を含み、透過的なプロセス別計測ではない。現行の子行は祖先のプロセス名による推定を持つ場合がある。実 Codex CLI の macOS 証拠はローカル模擬 API に対する1ターン。Claude/Cursor や有償 API の実通信へ一般化しない。[親の起動](../src/application/agent.rs) · [shim・履歴](../src/application/session.rs) · [実測範囲](../README.md#codex-本体の通信macos-実測)
 
 **E01 のデータ契約案**。監督側が開始ごとに予測困難なローカル `session_id` を作り、操作ごとに一意な `operation_id` を採る。履歴に必要な最小値は session、operation、直属の親操作が分かる場合の `parent_operation_id`、観測範囲、帰属根拠。これらはローカル JSONL の追加欄候補で、実行 report や基準の必須キーにしない。識別子は認証情報・アクセス許可には使わず、外向きプロキシヘッダー、子の送信先、公開月報には載せない。
 
@@ -228,7 +228,7 @@ D03 の出力は README 日英の「手段・到達可否・取れる名前・�
 
 **利用者が辿る手順案**。既存の `veil-tell log --today` でセッションと終了状態を探し、追加候補の `veil-tell log --session ID` で親行と所属を確認できた子操作だけを読む。`--json` でも同じ範囲を返す。識別できない旧行は従来の期間検索で読める。既知のセッション内で受理した記録が0件の場合と、ID が履歴に存在しない場合は文言と機械出力で区別する。C02 の前に後者の終了値と照合規則を仕様化してから公開する。
 
-**E02 の実行表**。Linux と macOS で、まず同時に2セッションを走らせ、各々に固有なローカル模擬宛先と shim 子操作を与える。次に入れ子、子の先行終了、親の中断、`NO_PROXY`、PATH 外で起動した無害な対照、ログ無効、旧 JSONL を試す。別セッションの ID 申告、失効した参照、親終了後の記録も独立ケースにする。自己申告だけで既知の親に結び付かず、部分記録または unknown として残ることを確認する。各行で親行数、子行数、相関、ユーザー側 exit、模擬先の受信、未観測表示を照合する。パイプ・端末・読み取り専用通常ファイルは実行前後の入力互換も確認する。単体の模擬 CLI 成功は実 CLI の対応欄に転記しない。[既存の end-to-end 試験](../tests/agent_env.py)
+**E02 の実行表**。Linux と macOS で、まず同時に2セッションを走らせ、各々に固有なローカル模擬宛先と shim 子操作を与える。次に入れ子、子の先行終了、親の中断、`NO_PROXY`、PATH 外で起動した無害な対照、ログ無効、旧 JSONL を試す。別セッションの ID 申告、失効した参照、親終了後の記録も独立ケースにする。自己申告だけで既知の親に結び付かず、部分記録または unknown として残ることを確認する。各行で親行数、子行数、相関、ユーザー側 exit、模擬先の受信、未観測表示を照合する。パイプ・端末・読み取り専用通常ファイルは実行前後の入力互換も確認する。単体の模擬 CLI 成功は実 CLI の対応欄に転記しない。[既存の end-to-end 試験](../examples/agent_env_suite.rs)
 
 対応表は Codex・Claude Code・Cursor CLI を別行にし、各 OS で版、観測した親/子経路、実バイナリか fixture か、模擬接続先か実サービスかを併記する。初めの基準は実 Codex CLI＋模擬 API。少なくとも一つの実 CLI で「親の起動→安全な子操作→終了→履歴で照合」を両 OS で再現してから共通フローを公称する。各追加 CLI は個別にその条件を通った範囲を公称する。実アカウントや有償 API が必要な行は事前合意を取り、未実施ならそのまま記載する。
 
@@ -250,7 +250,7 @@ C01 は v0.6.0 を固定して、合成データで作った最小・全項目�
 | 制限用 TOML と Action | ポリシー v1 の version/profile/rule、host:443、allow/deny、許可側の max_sent_bytes を回帰対象に含める。Action の公開入力は baseline、command、node-version、pr-comment、出力は report のパス。summary の文言・内部 status 出力は機械判定契約から外す。report のパスが出たこととファイルの存在は別に検査 |
 | 履歴 JSONL | 旧行を新しい `log` が読めること、1行単位で処理できること、未知/部分の相関を表示できることを保証候補とする。永続の監査台帳としての完全性は約束しない。保持期間・日次上限・切詰めを仕様に含める |
 
-機械可読の仕様は C02 で、基準・run・verify を別々に、フィールド名、型、単位、必須性、省略/null、既知 enum と未知値を読んだ時の動作まで記述し、バージョン付きの入出力例を添える。バイトの集計には成功した上流経由トンネルも含める。内部の `tunnel_established` はそのまま公開キーとして要求しない。[基準の厳格な reader](../src/baseline.rs) · [run の型](../src/report.rs) · [verify の型と判定](../src/verify.rs) · [量の比較](../src/volume.rs) · [ポリシー](../src/policy.rs)
+機械可読の仕様は C02 で、基準・run・verify を別々に、フィールド名、型、単位、必須性、省略/null、既知 enum と未知値を読んだ時の動作まで記述し、バージョン付きの入出力例を添える。バイトの集計には成功した上流経由トンネルも含める。内部の `tunnel_established` はそのまま公開キーとして要求しない。[基準の厳格な reader](../src/domain/baseline.rs) · [run の型](../src/domain/report.rs) · [verify の型と判定](../src/application/verify.rs) · [量の比較](../src/domain/volume.rs) · [ポリシー](../src/domain/policy.rs)
 
 ### 8.2 互換の向きと移行
 
@@ -273,7 +273,7 @@ C01 は v0.6.0 を固定して、合成データで作った最小・全項目�
 | 監督対象のタイムアウト・中断 | 該当する run の timed_out は 124。SIGINT/TERM の中断は 130/143 | 対象が自発的に同じ数値で終了した時と区別。途中記録から基準を採らない |
 | verify 専用 | passes=0、fails=1、inconclusive=2。事前失敗 125、中断時 130/143 を別扱い | 許可側で対象宛先の応答、拒否側で実際の拒否を確認。拒否で失敗した場合は再許可で復帰して初めて fails。対象にアクセスせず子0なら inconclusive。trial の timeout 124 と外側 2 を検証 |
 
-C01/C02 の試験は、独立した消費側の要約器による JSON 読み取り、旧バイナリを使う基準の読み戻し、実 CLI の終了値、子の起動回数、独立した模擬受信の記録を組み合わせる。とくに旧基準の移行、基準更新後の stale 候補の拒否と、並行する accept で更新を失わないこと、基準のない CI、通知と子終了の衝突、成立した上流 CONNECT の量、JSON 欠落を fixture にする。既存のテストを起点にし、既存の期待動作と公開仕様に差があれば C02 で事前に解決する。[実行と比較](../src/lib.rs) · [受信側試験](../tests/receivers.py) · [verify 試験](../tests/verify.py)
+C01/C02 の試験は、独立した消費側の要約器による JSON 読み取り、旧バイナリを使う基準の読み戻し、実 CLI の終了値、子の起動回数、独立した模擬受信の記録を組み合わせる。とくに旧基準の移行、基準更新後の stale 候補の拒否と、並行する accept で更新を失わないこと、基準のない CI、通知と子終了の衝突、成立した上流 CONNECT の量、JSON 欠落を fixture にする。既存のテストを起点にし、既存の期待動作と公開仕様に差があれば C02 で事前に解決する。[実行と比較](../src/lib.rs) · [受信側試験](../examples/receivers_suite.rs) · [verify 試験](../examples/verify_suite.rs)
 
 ## 9. 次の AI への作業指示と公開判断
 
@@ -308,13 +308,13 @@ next: "比較の基準、実行 JSON、表示の期待値を照合"
 
 ### 9.2 検証と引き戻し方
 
-- **コード変更の入口**。ソース試験は `cargo test --locked` と `cargo build --locked --bins --examples`。OS・マネージャーを使う試験は CI 定義にある Node 配布元と Linux のテスト用 IP 条件をそろえて `tests/receivers.py`、`tests/package_managers.py`、`tests/agent_env.py`、`tests/verify.py` から該当ケースを通す。ケース単体→影響するマトリクス→同じ候補 SHA の hosted CI の順。別アーキのクロスビルドは起動・隔離試験とは別欄。[実行環境・引数の正本](../.github/workflows/test.yml)
+- **コード変更の入口**。ソース試験は `cargo test --locked` と `cargo build --locked --bins --examples`。OS・マネージャーを使う試験は CI 定義にある Node 配布元と Linux のテスト用 IP 条件をそろえて `examples/receivers_suite.rs`、`examples/package_managers_suite.rs`、`examples/agent_env_suite.rs`、`examples/verify_suite.rs` から該当ケースを通す。ケース単体→影響するマトリクス→同じ候補 SHA の hosted CI の順。別アーキのクロスビルドは起動・隔離試験とは別欄。[実行環境・引数の正本](../.github/workflows/test.yml)
 - **互換性や通知の回帰**。基準・lock・コマンド・ツールの版を保存し、一時コピーで旧版と候補版を比較する。既存 project に損傷が出る条件ではテンプレート配布を止め、固定した前版/基準を使えるようにする。誤通知は根拠、要約器、分類のどこで生じたかを確かめる。基準を広げて試験を通さない。
 - **途中の失敗**。DNS 受付やプロキシ停止、ログ欠落、Action の要約失敗、観測窓の停止日を区別する。レポート出力や保存の失敗も正常終了にしない。遮断できた証拠と記録できた証拠はそれぞれ保存する。ユーザーのディレクトリへの再実行や現用設定の削除を回復手段に使わない。
 - **各版の出口**。0.6 系列は A02 と M02、0.7 は D02 と D03、0.8 は E02 の証拠を日英 README と runbook に反映する。対応を見送った環境・既知の制約・性能計測の前提も記載する。これらは目標の達成条件であり、すでに配布した v0.6.0 のタグを書き換える理由にはしない。
 - **1.0 の公開**。M02 と C02 の証拠をメンテナーに渡し、対象コミットと公開 API の対応表を合意する。公開承認後、同一コミットの CI、署名タグ、3対象の配布物と SHA-256/来歴、クリーンな利用側からの install・起動・0/21/22/125 と理由を照合する。1.x の Action 別名を提供するなら `v1` と固定タグ/対象 SHA の一致を別途検証する。`v0` は 0.x 利用者の参照として扱う。問題があれば固定版への復帰手順と修正版を案内し、公開済みの固定タグ・配布物を差し替えない。[配布手順](runbook.md) · [リリース workflow](../.github/workflows/release-build.yml)
 
-A01（Action・Rust 要約器 `src/summary.rs` (`veil-tell summary`)・npm テンプレート）、M01（Rust 月次集計器 `src/rollup.rs` (`veil-tell rollup`)）、P01（`src/lockfile.rs` の npm/pnpm 境界試験・`tests/package_managers.py` の通常→隔離→通常往復および拒否前後再利用試験、macOS arm64 上の npm 11.19.1 / pnpm 12.4.2 実機合格）、P02（Yarn 両系・Bun・Cargo lockfile 境界試験、Cargo macOS 実機往復試験合格、Yarn node_modules/PnP・Bun 往復試験組み込み）、C01（`tests/fixtures/compat-v0.6.0/` 採取・Rust 契約試験合格）をローカル実装・検証済み。hosted CI（PR #12）上での Linux（x86_64 / aarch64）および macOS マトリクス実測を経て A01/M01/P01/P02/C01 の完了を確定し、続いて `M02`（運用対象での有効化）・`A02`（マネージャー別テンプレート）・`C02`（契約凍結）へ進む。実測値と運用期間は各タスクを実行した時点で記録する。
+A01（Action・Rust 要約器 `src/interface/summary.rs` (`veil-tell summary`)・npm テンプレート）、M01（Rust 月次集計器 `src/application/rollup.rs` (`veil-tell rollup`)）、P01（`src/domain/lockfile.rs` の npm/pnpm 境界試験・`examples/package_managers_suite.rs` の通常→隔離→通常往復および拒否前後再利用試験、macOS arm64 上の npm 11.19.1 / pnpm 12.4.2 実機合格）、P02（Yarn 両系・Bun・Cargo lockfile 境界試験、Cargo macOS 実機往復試験合格、Yarn node_modules/PnP・Bun 往復試験組み込み）、C01（`tests/fixtures/compat-v0.6.0/` 採取・Rust 契約試験合格）をローカル実装・検証済み。hosted CI（PR #12）上での Linux（x86_64 / aarch64）および macOS マトリクス実測を経て A01/M01/P01/P02/C01 の完了を確定し、続いて `M02`（運用対象での有効化）・`A02`（マネージャー別テンプレート）・`C02`（契約凍結）へ進む。実測値と運用期間は各タスクを実行した時点で記録する。
 
 ## 10. やらないこと・止められないこと・1.0 の先
 
