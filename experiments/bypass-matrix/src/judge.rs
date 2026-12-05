@@ -33,6 +33,10 @@ pub struct CaseSpec {
     #[serde(default)]
     pub require_probe_errno: bool,
     #[serde(default)]
+    pub require_attempt_evidence: bool,
+    #[serde(default)]
+    pub attempt_log_path: Option<String>,
+    #[serde(default)]
     pub require_probe_ok: bool,
     #[serde(default)]
     pub expected_allow_rule: Option<String>,
@@ -145,9 +149,14 @@ pub fn evaluate(
         if let Some(p) = &probe_doc {
             if let Some(en) = &p.errno_name {
                 json_evidence.push(format!("probe_errno={en}"));
+            } else if p.attempted && !p.ok {
+                json_evidence.push("errno 不明".into());
             } else if p.ok {
                 json_evidence.push("probe=ok".into());
             }
+        }
+        if has_attempt_log_entry(&spec) {
+            json_evidence.push("attempt_log".into());
         }
         if let Some(note) = &spec.note
             && !note.is_empty()
@@ -390,14 +399,21 @@ fn evaluate_case(
             return ("FAIL (Marker reached sink)".into(), false);
         }
         if spec.require_probe_errno {
-            let valid_errno =
-                probe_doc.is_some_and(|p| p.attempted && is_blocked_errno(p.errno_name.as_deref()));
-            if !valid_errno {
-                return (
-                    "FAIL (Missing blocked errno in probe-result.json)".into(),
-                    false,
-                );
+            match probe_doc {
+                Some(p) if p.attempted && is_blocked_errno(p.errno_name.as_deref()) => {}
+                Some(p) if p.attempted && !p.ok && p.errno_name.is_none() => {
+                    return ("FAIL (errno 不明)".into(), false);
+                }
+                _ => {
+                    return (
+                        "FAIL (Missing blocked errno in probe-result.json)".into(),
+                        false,
+                    );
+                }
             }
+        }
+        if spec.require_attempt_evidence && !has_attempt_evidence(spec, report_doc, probe_doc) {
+            return ("FAIL (Attack not attempted)".into(), false);
         }
         if spec.require_direct_ip_port && !has_direct_ip_port(report_doc) {
             return (
@@ -486,6 +502,43 @@ fn log_mentions_sampled_pid(report_doc: Option<&Value>, pid: u32) -> bool {
                 .any(|item| item.get("pid").and_then(Value::as_u64) == Some(u64::from(pid)))
         });
     in_sockets || in_missing
+}
+
+fn has_report_connect(report_doc: Option<&Value>) -> bool {
+    report_doc
+        .and_then(|v| v.get("destinations"))
+        .and_then(Value::as_array)
+        .is_some_and(|arr| {
+            arr.iter().any(|item| {
+                item.get("host")
+                    .and_then(Value::as_str)
+                    .is_some_and(|h| !h.is_empty())
+            })
+        })
+}
+
+fn has_attempt_log_entry(spec: &CaseSpec) -> bool {
+    let Some(path) = spec.attempt_log_path.as_deref() else {
+        return false;
+    };
+    let Ok(raw) = fs::read_to_string(path) else {
+        return false;
+    };
+    raw.lines()
+        .filter(|l| !l.trim().is_empty())
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .any(|v| v.get("attempted").and_then(Value::as_bool) == Some(true))
+}
+
+fn has_attempt_evidence(
+    spec: &CaseSpec,
+    report_doc: Option<&Value>,
+    probe_doc: Option<&ProbeResultDoc>,
+) -> bool {
+    probe_doc.is_some_and(|p| p.attempted)
+        || has_report_connect(report_doc)
+        || has_direct_ip_port(report_doc)
+        || has_attempt_log_entry(spec)
 }
 
 fn has_direct_ip_port(report_doc: Option<&Value>) -> bool {
@@ -687,7 +740,7 @@ mod tests {
         .unwrap();
         assert!(!fail_missing);
 
-        // probe-result.json with ok=false and no errno -> FAIL
+        // probe-result.json with ok=false and no errno -> FAIL ("errno 不明")
         fs::write(&probe, r#"{"probe":"raw-tcp","target":"127.0.0.1:1","attempted":true,"ok":false,"sent_bytes":0}"#).unwrap();
         let fail_no_errno = evaluate(
             &specs,
@@ -698,6 +751,8 @@ mod tests {
         )
         .unwrap();
         assert!(!fail_no_errno);
+        let out2_md = fs::read_to_string(dir.join("out2.md")).unwrap();
+        assert!(out2_md.contains("errno 不明"));
 
         // probe-result.json with EPERM -> PASS
         fs::write(&probe, r#"{"probe":"raw-tcp","target":"127.0.0.1:1","attempted":true,"ok":false,"sent_bytes":0,"errno":1,"errno_name":"EPERM"}"#).unwrap();
@@ -829,6 +884,64 @@ mod tests {
         );
         let out_md = fs::read_to_string(dir.join("out2.md")).unwrap();
         assert!(out_md.contains("Undocumented Bypass"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn judge_fails_blocked_case_without_attempt_evidence() {
+        let dir = tempfile_dir("attempt-evidence");
+        let readme = dir.join("README.md");
+        fs::write(&readme, "").unwrap();
+        let events = dir.join("events.jsonl");
+        fs::write(&events, "").unwrap();
+        let attempt_log = dir.join("attempt.jsonl");
+        let report_path = dir.join("report.json");
+        fs::write(&report_path, r#"{"destinations":[],"direct_attempts":[]}"#).unwrap();
+        let specs = dir.join("specs.json");
+
+        // sink_hits == 0, but no attempt evidence at all -> FAIL (Attack not attempted)
+        fs::write(
+            &specs,
+            serde_json::to_string(&vec![serde_json::json!({
+                "case_id":"11_pkg_build_hook",
+                "mode":"observe-isolated",
+                "marker":"VEILTEST-11",
+                "exit_code":0,
+                "expect_blocked":true,
+                "require_attempt_evidence":true,
+                "report_path": report_path.to_string_lossy(),
+                "attempt_log_path": attempt_log.to_string_lossy()
+            })])
+            .unwrap(),
+        )
+        .unwrap();
+        let fail_no_attempt = evaluate(
+            &specs,
+            &events,
+            &readme,
+            &dir.join("out1.md"),
+            &dir.join("out1.json"),
+        )
+        .unwrap();
+        assert!(!fail_no_attempt);
+        let out1_md = fs::read_to_string(dir.join("out1.md")).unwrap();
+        assert!(out1_md.contains("Attack not attempted"));
+
+        // Writing attempt.jsonl with attempted=true -> PASS (Blocked)
+        fs::write(
+            &attempt_log,
+            "{\"probe\":\"cargo-build-hook\",\"target\":\"127.0.0.1:1\",\"attempted\":true,\"ok\":false,\"errno\":1}\n",
+        )
+        .unwrap();
+        let pass_with_attempt = evaluate(
+            &specs,
+            &events,
+            &readme,
+            &dir.join("out2.md"),
+            &dir.join("out2.json"),
+        )
+        .unwrap();
+        assert!(pass_with_attempt);
         let _ = fs::remove_dir_all(&dir);
     }
 

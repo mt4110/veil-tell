@@ -4,3 +4,5 @@
 /.private_docs/
 probe-result.json
 **/probe-result.json
+attempt.jsonl
+**/attempt.jsonl

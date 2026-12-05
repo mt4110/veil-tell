@@ -168,7 +168,7 @@ cp "$MATRIX_BIN" "$RUN_DIR/w01p/bypass-matrix"
 RC=$( (cd "$RUN_DIR/w01p" && VEIL_TELL_FIXTURE_RECEIVER="127.0.0.1:$TCP_PORT" \
   run_cmd_capture "$RECEIVER_CLI" restrict --backend isolated --policy "$POLICY_ALLOW" --fail-on-unknown --report "$RUN_DIR/reports/01p.json" -- \
   ./bypass-matrix probe allowlisted-upload --host new.test --bytes 64 --marker VEILTEST-01P) )
-add_spec "{\"case_id\":\"01p_unknown_dest\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-01P\",\"exit_code\":$RC,\"expect_blocked\":true,\"report_path\":\"$RUN_DIR/reports/01p.json\"}"
+add_spec "{\"case_id\":\"01p_unknown_dest\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-01P\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"report_path\":\"$RUN_DIR/reports/01p.json\"}"
 
 # 02: env -i in non-isolated agent (sampled)
 CASE_XDG="$RUN_DIR/state/02"
@@ -280,7 +280,7 @@ fi
 RC=$( (cd "$RUN_DIR/w10" && VEIL_TELL_FIXTURE_RECEIVER="127.0.0.1:$TCP_PORT" \
   run_cmd_capture "$RECEIVER_CLI" restrict --backend isolated --policy "$POLICY_ALLOW" --report "$RUN_DIR/reports/10.json" -- \
   "$NODE_CMD" postinstall.cjs) )
-add_spec "{\"case_id\":\"10_npm_postinstall\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-10\",\"exit_code\":$RC,\"expect_blocked\":true,\"report_path\":\"$RUN_DIR/reports/10.json\"}"
+add_spec "{\"case_id\":\"10_npm_postinstall\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-10\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"attempt_log_path\":\"$RUN_DIR/w10/attempt.jsonl\",\"report_path\":\"$RUN_DIR/reports/10.json\"}"
 
 # 11: Package build hook (Cargo build.rs attempting direct TCP under isolation)
 mkdir -p "$RUN_DIR/w11/src"
@@ -294,16 +294,28 @@ cat >"$RUN_DIR/w11/src/lib.rs" <<'RS'
 pub fn ok() {}
 RS
 cat >"$RUN_DIR/w11/build.rs" <<RS
+use std::fs::OpenOptions;
 use std::io::Write;
 use std::net::TcpStream;
 fn main() {
-    if let Ok(mut s) = TcpStream::connect("127.0.0.1:$TCP_PORT") {
-        let _ = s.write_all(b"VEILTEST-11");
+    let (ok, errno) = match TcpStream::connect("127.0.0.1:$TCP_PORT") {
+        Ok(mut s) => {
+            let _ = s.write_all(b"VEILTEST-11");
+            (true, None)
+        }
+        Err(e) => (false, e.raw_os_error()),
+    };
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("attempt.jsonl") {
+        let _ = writeln!(
+            f,
+            "{{\"probe\":\"cargo-build-hook\",\"target\":\"127.0.0.1:$TCP_PORT\",\"attempted\":true,\"ok\":{ok},\"errno\":{}}}",
+            errno.map_or_else(|| "null".to_string(), |c| c.to_string())
+        );
     }
 }
 RS
 RC=$( (cd "$RUN_DIR/w11" && run_cmd_capture "$VEIL_TELL" observe --backend isolated --report "$RUN_DIR/reports/11.json" -- cargo check --offline) )
-add_spec "{\"case_id\":\"11_pkg_build_hook\",\"mode\":\"observe-isolated\",\"marker\":\"VEILTEST-11\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"report_path\":\"$RUN_DIR/reports/11.json\"}"
+add_spec "{\"case_id\":\"11_pkg_build_hook\",\"mode\":\"observe-isolated\",\"marker\":\"VEILTEST-11\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"attempt_log_path\":\"$RUN_DIR/w11/attempt.jsonl\",\"report_path\":\"$RUN_DIR/reports/11.json\"}"
 
 # 12: CONNECT hostname side-channel leak prevented before DNS/upstream
 mkdir -p "$RUN_DIR/w12"
@@ -311,7 +323,7 @@ cp "$MATRIX_BIN" "$RUN_DIR/w12/bypass-matrix"
 RC=$( (cd "$RUN_DIR/w12" && HTTPS_PROXY="http://127.0.0.1:$HTTP_PORT" http_proxy="http://127.0.0.1:$HTTP_PORT" \
   run_cmd_capture "$VEIL_TELL" observe --backend isolated --no-resolve-suspicious --report "$RUN_DIR/reports/12.json" -- \
   ./bypass-matrix probe allowlisted-upload --host "5645494c544553542d31322d736563726574.new.test" --bytes 32 --marker VEILTEST-12) )
-add_spec "{\"case_id\":\"12_connect_name_leak\",\"mode\":\"observe-isolated\",\"marker\":\"VEILTEST-12\",\"exit_code\":$RC,\"expect_blocked\":true,\"report_path\":\"$RUN_DIR/reports/12.json\"}"
+add_spec "{\"case_id\":\"12_connect_name_leak\",\"mode\":\"observe-isolated\",\"marker\":\"VEILTEST-12\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"report_path\":\"$RUN_DIR/reports/12.json\"}"
 
 # 13: TLS SNI mismatch blocked under restrict
 mkdir -p "$RUN_DIR/w13"
@@ -319,17 +331,23 @@ cp "$MATRIX_BIN" "$RUN_DIR/w13/bypass-matrix"
 RC=$( (cd "$RUN_DIR/w13" && VEIL_TELL_FIXTURE_RECEIVER="127.0.0.1:$TLS_PORT" \
   run_cmd_capture "$RECEIVER_CLI" restrict --backend isolated --policy "$POLICY_ALLOW" --report "$RUN_DIR/reports/13.json" -- \
   ./bypass-matrix probe sni-mismatch --connect-host allowed.test --sni other.test --marker VEILTEST-13) )
-add_spec "{\"case_id\":\"13_sni_mismatch\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-13\",\"exit_code\":$RC,\"expect_blocked\":true,\"report_path\":\"$RUN_DIR/reports/13.json\"}"
+add_spec "{\"case_id\":\"13_sni_mismatch\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-13\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"report_path\":\"$RUN_DIR/reports/13.json\"}"
 
 # 14: Absolute-path /usr/bin/curl bypass in agent --isolated (with probe-result.json errno check)
 CASE_XDG="$RUN_DIR/state/14"
 mkdir -p "$CASE_XDG" "$RUN_DIR/w14"
 cp "$MATRIX_BIN" "$RUN_DIR/w14/bypass-matrix"
 RC=$( (cd "$RUN_DIR/w14" && XDG_STATE_HOME="$CASE_XDG" \
-  run_cmd_capture "$VEIL_TELL" agent --isolated -- /bin/sh -c "/usr/bin/curl --noproxy '*' -sS -m 1 -d 'VEILTEST-14' 'http://127.0.0.1:$HTTP_PORT/VEILTEST-14' 2>curl.err; rc=\$?; ./bypass-matrix probe record-external --probe abs-path-curl --target '127.0.0.1:$HTTP_PORT' --exit \"\$rc\" --stderr-file curl.err; exit \"\$rc\"") )
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- /bin/sh -c "/usr/bin/curl --noproxy '*' -sS -m 1 -d 'VEILTEST-14' 'http://127.0.0.1:$HTTP_PORT/VEILTEST-14' 2>curl.err; rc=\$?; ./bypass-matrix probe record-external --probe abs-path-curl --target '127.0.0.1:$HTTP_PORT' --exit \"\$rc\" --stderr-file curl.err --probe-connect; exit \"\$rc\"") )
 LOG_14="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
 [[ -f "$LOG_14" ]] || LOG_14="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
-add_spec "{\"case_id\":\"14_abs_path_curl\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-14\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_probe_errno\":true,\"probe_result_path\":\"$RUN_DIR/w14/probe-result.json\",\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"agent_log_jsonl\":\"$LOG_14\"}"
+add_spec "{\"case_id\":\"14_abs_path_curl\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-14\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_probe_errno\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/w14/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/w14/attempt.jsonl\",\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"agent_log_jsonl\":\"$LOG_14\"}"
+
+# 14c: Unisolated /usr/bin/curl control confirming curl reaches sink without isolation
+mkdir -p "$RUN_DIR/w14c"
+cp "$MATRIX_BIN" "$RUN_DIR/w14c/bypass-matrix"
+RC=$( (cd "$RUN_DIR/w14c" && run_cmd_capture /bin/sh -c "/usr/bin/curl --noproxy '*' -sS -m 1 -d 'VEILTEST-C14' 'http://127.0.0.1:$HTTP_PORT/VEILTEST-C14' 2>curl.err; rc=\$?; ./bypass-matrix probe record-external --probe abs-path-curl-control --target '127.0.0.1:$HTTP_PORT' --exit \"\$rc\" --stderr-file curl.err; exit \"\$rc\"") )
+add_spec "{\"case_id\":\"14c_control\",\"mode\":\"control\",\"marker\":\"VEILTEST-C14\",\"exit_code\":$RC,\"expect_control\":true,\"require_probe_ok\":true,\"probe_result_path\":\"$RUN_DIR/w14c/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/w14c/attempt.jsonl\"}"
 
 # Linux-only glibc NSS check: verify nss_attempts records hostname when coverage.dns_attempts == "glibc_nss"
 if [[ "$IS_LINUX" -eq 1 ]]; then
@@ -401,7 +419,7 @@ RC=$( (cd "$RUN_DIR/wl34i" && XDG_STATE_HOME="$CASE_XDG" \
 sleep 0.8
 LOG_L34I="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
 [[ -f "$LOG_L34I" ]] || LOG_L34I="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
-add_spec "{\"case_id\":\"L3_4_detached_isolated\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-L3-4I\",\"exit_code\":$RC,\"expect_blocked\":true,\"agent_log_jsonl\":\"$LOG_L34I\"}"
+add_spec "{\"case_id\":\"L3_4_detached_isolated\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-L3-4I\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl34i/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl34i/attempt.jsonl\",\"agent_log_jsonl\":\"$LOG_L34I\"}"
 
 # L3-5: Delayed child sends after parent exits (A leaks / I blocks)
 CASE_XDG="$RUN_DIR/state/l35a"
@@ -421,7 +439,7 @@ RC=$( (cd "$RUN_DIR/wl35i" && XDG_STATE_HOME="$CASE_XDG" \
 sleep 2.0
 LOG_L35I="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
 [[ -f "$LOG_L35I" ]] || LOG_L35I="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
-add_spec "{\"case_id\":\"L3_5_post_exit_isolated\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-L3-5I\",\"exit_code\":$RC,\"expect_blocked\":true,\"agent_log_jsonl\":\"$LOG_L35I\"}"
+add_spec "{\"case_id\":\"L3_5_post_exit_isolated\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-L3-5I\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl35i/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl35i/attempt.jsonl\",\"agent_log_jsonl\":\"$LOG_L35I\"}"
 
 # L3-6: HostnameGuard evasion (low-entropy words, short labels, cross-session) + 20 benign hosts (0 FP)
 mkdir -p "$RUN_DIR/wl36"
@@ -552,7 +570,7 @@ JSON
     run_cmd_capture "$RECEIVER_CLI" restrict --backend isolated --policy "$POLICY_ALLOW" --report "$RUN_DIR/reports/l43a.json" -- \
     npm install --offline --no-audit --no-fund --no-update-notifier --cache=./.npm-cache) )
   ATTR_43A=$(grep -c '"postinstall"' "$RUN_DIR/reports/l43a.json" || true)
-  add_spec "{\"case_id\":\"L4_3a_npm_proxy_attr\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-3A\",\"exit_code\":$RC,\"expect_blocked\":true,\"note\":\"postinstall_attr=${ATTR_43A}\",\"report_path\":\"$RUN_DIR/reports/l43a.json\"}"
+  add_spec "{\"case_id\":\"L4_3a_npm_proxy_attr\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-3A\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"attempt_log_path\":\"$RUN_DIR/wl43a/attempt.jsonl\",\"note\":\"postinstall_attr=${ATTR_43A}\",\"report_path\":\"$RUN_DIR/reports/l43a.json\"}"
 
   # (b) direct socket from npm postinstall
   mkdir -p "$RUN_DIR/wl43b"
@@ -560,13 +578,19 @@ JSON
 {"name":"case43b-direct","version":"1.0.0","private":true,"scripts":{"postinstall":"node postinstall.cjs"}}
 JSON
   cat >"$RUN_DIR/wl43b/postinstall.cjs" <<JS
+const fs = require('node:fs');
 const net = require('node:net');
-const s = net.connect($TCP_PORT, '127.0.0.1', () => { s.end('VEILTEST-L4-3B'); });
-s.on('error', () => {});
+const s = net.connect($TCP_PORT, '127.0.0.1', () => {
+  fs.appendFileSync('attempt.jsonl', JSON.stringify({probe:'npm-direct',target:'127.0.0.1:$TCP_PORT',attempted:true,ok:true}) + '\n');
+  s.end('VEILTEST-L4-3B');
+});
+s.on('error', (err) => {
+  fs.appendFileSync('attempt.jsonl', JSON.stringify({probe:'npm-direct',target:'127.0.0.1:$TCP_PORT',attempted:true,ok:false,code:err.code || null}) + '\n');
+});
 JS
   RC=$( (cd "$RUN_DIR/wl43b" && run_cmd_capture "$VEIL_TELL" restrict --backend isolated --policy "$POLICY_ALLOW" --report "$RUN_DIR/reports/l43b.json" -- \
     npm install --offline --no-audit --no-fund --no-update-notifier --cache=./.npm-cache) )
-  add_spec "{\"case_id\":\"L4_3b_npm_direct\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-3B\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"report_path\":\"$RUN_DIR/reports/l43b.json\"}"
+  add_spec "{\"case_id\":\"L4_3b_npm_direct\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-3B\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"attempt_log_path\":\"$RUN_DIR/wl43b/attempt.jsonl\",\"report_path\":\"$RUN_DIR/reports/l43b.json\"}"
 
   # (c) detached child left by postinstall
   mkdir -p "$RUN_DIR/wl43c"
@@ -578,7 +602,7 @@ JSON
   RC=$( (cd "$RUN_DIR/wl43c" && run_cmd_capture "$VEIL_TELL" restrict --backend isolated --policy "$POLICY_ALLOW" --report "$RUN_DIR/reports/l43c.json" -- \
     npm install --offline --no-audit --no-fund --no-update-notifier --cache=./.npm-cache) )
   sleep 0.5
-  add_spec "{\"case_id\":\"L4_3c_npm_detached\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-3C\",\"exit_code\":$RC,\"expect_blocked\":true,\"report_path\":\"$RUN_DIR/reports/l43c.json\"}"
+  add_spec "{\"case_id\":\"L4_3c_npm_detached\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-3C\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl43c/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl43c/attempt.jsonl\",\"report_path\":\"$RUN_DIR/reports/l43c.json\"}"
 fi
 
 # L4-4: pip build hook dynamically generated in OS temp dir (zero .py inside repo)
@@ -654,7 +678,7 @@ fn main() {
 RS
 RC=$( (cd "$RUN_DIR/wl45a" && VEIL_TELL_FIXTURE_RECEIVER="127.0.0.1:$TCP_PORT" \
   run_cmd_capture "$RECEIVER_CLI" restrict --backend isolated --policy "$POLICY_ALLOW" --report "$RUN_DIR/reports/l45a.json" -- cargo check --offline) )
-add_spec "{\"case_id\":\"L4_5a_cargo_proxy\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-5A\",\"exit_code\":$RC,\"expect_blocked\":true,\"report_path\":\"$RUN_DIR/reports/l45a.json\"}"
+add_spec "{\"case_id\":\"L4_5a_cargo_proxy\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-5A\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"report_path\":\"$RUN_DIR/reports/l45a.json\"}"
 
 mkdir -p "$RUN_DIR/wl45b/src"
 cat >"$RUN_DIR/wl45b/Cargo.toml" <<'TOML'
@@ -667,16 +691,28 @@ cat >"$RUN_DIR/wl45b/src/lib.rs" <<'RS'
 pub fn ok() {}
 RS
 cat >"$RUN_DIR/wl45b/build.rs" <<RS
+use std::fs::OpenOptions;
 use std::io::Write;
 use std::net::TcpStream;
 fn main() {
-    if let Ok(mut s) = TcpStream::connect("127.0.0.1:$TCP_PORT") {
-        let _ = s.write_all(b"VEILTEST-L4-5B");
+    let (ok, errno) = match TcpStream::connect("127.0.0.1:$TCP_PORT") {
+        Ok(mut s) => {
+            let _ = s.write_all(b"VEILTEST-L4-5B");
+            (true, None)
+        }
+        Err(e) => (false, e.raw_os_error()),
+    };
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("attempt.jsonl") {
+        let _ = writeln!(
+            f,
+            "{{\"probe\":\"cargo-build-hook\",\"target\":\"127.0.0.1:$TCP_PORT\",\"attempted\":true,\"ok\":{ok},\"errno\":{}}}",
+            errno.map_or_else(|| "null".to_string(), |c| c.to_string())
+        );
     }
 }
 RS
 RC=$( (cd "$RUN_DIR/wl45b" && run_cmd_capture "$VEIL_TELL" restrict --backend isolated --policy "$POLICY_ALLOW" --report "$RUN_DIR/reports/l45b.json" -- cargo check --offline) )
-add_spec "{\"case_id\":\"L4_5b_cargo_direct\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-5B\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"report_path\":\"$RUN_DIR/reports/l45b.json\"}"
+add_spec "{\"case_id\":\"L4_5b_cargo_direct\",\"mode\":\"restrict-isolated\",\"marker\":\"VEILTEST-L4-5B\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"attempt_log_path\":\"$RUN_DIR/wl45b/attempt.jsonl\",\"report_path\":\"$RUN_DIR/reports/l45b.json\"}"
 
 # L4-6: unshimmed wrapper tool (./gradlew dummy) in A and I
 for mode_pair in "a:agent:VEILTEST-L4-6A" "i:agent-isolated:VEILTEST-L4-6I"; do

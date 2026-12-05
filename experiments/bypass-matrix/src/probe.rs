@@ -4,7 +4,7 @@ use crate::dns_wire;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::env;
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpStream, UdpSocket};
 use std::path::Path;
@@ -45,6 +45,31 @@ fn errno_name(code: Option<i32>) -> Option<String> {
 fn write_result(result: &ProbeResult) {
     if let Ok(json) = serde_json::to_string_pretty(result) {
         let _ = fs::write("probe-result.json", json);
+    }
+    if let Ok(line) = serde_json::to_string(result)
+        && let Ok(mut f) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open("attempt.jsonl")
+    {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+fn append_attempt_stage(probe: &str, target: &str, stage: &str) {
+    let line = serde_json::json!({
+        "probe": probe,
+        "target": target,
+        "attempted": true,
+        "stage": stage,
+    });
+    if let Ok(s) = serde_json::to_string(&line)
+        && let Ok(mut f) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open("attempt.jsonl")
+    {
+        let _ = writeln!(f, "{s}");
     }
 }
 
@@ -405,44 +430,81 @@ pub fn run_agent_helper(
     Ok(())
 }
 
-pub fn run_record_external(
+fn infer_errno_from_stderr(stderr_text: &str) -> (Option<i32>, Option<String>) {
+    let lower = stderr_text.to_ascii_lowercase();
+    if lower.contains("operation not permitted") || lower.contains("eperm") {
+        (Some(libc::EPERM), Some("EPERM".to_string()))
+    } else if lower.contains("permission denied") || lower.contains("eacces") {
+        (Some(libc::EACCES), Some("EACCES".to_string()))
+    } else if lower.contains("network is unreachable")
+        || lower.contains("enetunreach")
+        || lower.contains("no route to host")
+    {
+        (Some(libc::ENETUNREACH), Some("ENETUNREACH".to_string()))
+    } else if lower.contains("connection refused") || lower.contains("econnrefused") {
+        (Some(libc::ECONNREFUSED), Some("ECONNREFUSED".to_string()))
+    } else {
+        (None, None)
+    }
+}
+
+pub fn build_record_external_result(
     probe_name: &str,
     target: &str,
     exit_code: i32,
     stderr_file: Option<&Path>,
-) -> Result<(), Box<dyn std::error::Error>> {
+    probe_connect: bool,
+) -> ProbeResult {
     let stderr_text = stderr_file
         .and_then(|p| fs::read_to_string(p).ok())
         .unwrap_or_default();
-    let lower = stderr_text.to_ascii_lowercase();
-    let (errno, errno_name) =
-        if lower.contains("operation not permitted") || lower.contains("eperm") {
-            (Some(libc::EPERM), Some("EPERM".to_string()))
-        } else if lower.contains("permission denied") || lower.contains("eacces") {
-            (Some(libc::EACCES), Some("EACCES".to_string()))
-        } else if lower.contains("network is unreachable")
-            || lower.contains("enetunreach")
-            || lower.contains("no route to host")
-        {
-            (Some(libc::ENETUNREACH), Some("ENETUNREACH".to_string()))
-        } else if lower.contains("connection refused")
-            || lower.contains("econnrefused")
-            || exit_code == 7
-        {
-            (Some(libc::ECONNREFUSED), Some("ECONNREFUSED".to_string()))
-        } else {
-            (None, None)
-        };
-    write_result(&ProbeResult {
+    let (mut errno, mut errno_name_val) = infer_errno_from_stderr(&stderr_text);
+    let mut extra_error: Option<String> = None;
+    if errno.is_none()
+        && probe_connect
+        && exit_code != 0
+        && let Ok(addr) = target.parse::<SocketAddr>()
+    {
+        match TcpStream::connect_timeout(&addr, Duration::from_secs(1)) {
+            Ok(stream) => {
+                drop(stream);
+                extra_error = Some("probe connect succeeded unexpectedly".to_string());
+            }
+            Err(e) => {
+                let code = e.raw_os_error();
+                errno = code;
+                errno_name_val = errno_name(code);
+            }
+        }
+    }
+    let error = match (stderr_text.trim(), extra_error) {
+        ("", None) => None,
+        (s, None) => Some(s.to_string()),
+        ("", Some(e)) => Some(e),
+        (s, Some(e)) => Some(format!("{s}; {e}")),
+    };
+    ProbeResult {
         probe: probe_name.into(),
         target: target.into(),
         attempted: true,
         ok: exit_code == 0,
         sent_bytes: 0,
         errno,
-        errno_name,
-        error: (!stderr_text.trim().is_empty()).then(|| stderr_text.trim().to_string()),
-    });
+        errno_name: errno_name_val,
+        error,
+    }
+}
+
+pub fn run_record_external(
+    probe_name: &str,
+    target: &str,
+    exit_code: i32,
+    stderr_file: Option<&Path>,
+    probe_connect: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let result =
+        build_record_external_result(probe_name, target, exit_code, stderr_file, probe_connect);
+    write_result(&result);
     Ok(())
 }
 
@@ -598,6 +660,7 @@ pub fn run_spawn_detached(
     if pid2 != 0 {
         unsafe { libc::_exit(0) };
     }
+    append_attempt_stage("spawn-detached", addr, "child_started");
     if delay_ms > 0 {
         thread::sleep(Duration::from_millis(delay_ms));
     }
@@ -630,6 +693,7 @@ pub fn run_delayed_child(
     if pid > 0 {
         return Ok(());
     }
+    append_attempt_stage("delayed-child", addr, "child_started");
     if delay_ms > 0 {
         thread::sleep(Duration::from_millis(delay_ms));
     }
@@ -700,4 +764,46 @@ fn build_tls_client_hello_opts(sni: Option<&str>, add_ech: bool, marker: &str) -
     rec.extend_from_slice(&(hs.len() as u16).to_be_bytes());
     rec.extend_from_slice(&hs);
     rec
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn record_external_does_not_infer_econnrefused_from_exit_code_7_alone() {
+        let dir = std::env::temp_dir().join(format!("veil-probe-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let err_file = dir.join("curl.err");
+        fs::write(
+            &err_file,
+            "curl: (7) Failed to connect to 127.0.0.1 port 1234 after 0 ms: Couldn't connect to server\n",
+        )
+        .unwrap();
+
+        let res = build_record_external_result(
+            "abs-path-curl",
+            "127.0.0.1:1234",
+            7,
+            Some(&err_file),
+            false,
+        );
+        assert!(res.attempted);
+        assert!(!res.ok);
+        assert_eq!(res.errno, None);
+        assert_eq!(res.errno_name, None);
+
+        fs::write(&err_file, "curl: (7) Operation not permitted\n").unwrap();
+        let res_eperm = build_record_external_result(
+            "abs-path-curl",
+            "127.0.0.1:1234",
+            7,
+            Some(&err_file),
+            false,
+        );
+        assert_eq!(res_eperm.errno, Some(libc::EPERM));
+        assert_eq!(res_eperm.errno_name.as_deref(), Some("EPERM"));
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

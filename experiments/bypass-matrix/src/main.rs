@@ -214,6 +214,7 @@ fn main() -> ExitCode {
                     arg_val(p_args, "--stderr-file")
                         .map(PathBuf::from)
                         .as_deref(),
+                    has_flag(p_args, "--probe-connect"),
                 )
                 .map(|_| true),
                 other => {
