@@ -12,3 +12,9 @@ run = "cargo clippy --locked --all-targets -- -D warnings"
 
 [tasks.test]
 run = "cargo test --locked"
+
+[tasks.osv]
+run = "osv-scanner scan source --config=osv-scanner.toml -r ."
+
+[tasks.hooks]
+run = "git config core.hooksPath .githooks"
