@@ -391,7 +391,15 @@ pub(crate) fn npm_destination_diff(
         &env_map,
         Some(0),
     );
-    assert_eq!(action_summary(cli, &clean_report).lines().count(), 1);
+    let clean_summary = action_summary(cli, &clean_report);
+    let clean_lines: Vec<&str> = clean_summary.lines().collect();
+    assert!(clean_lines[0].starts_with("OK (quiet): "));
+    if cfg!(target_os = "macos") {
+        assert_eq!(clean_lines.len(), 2);
+        assert!(clean_lines[1].contains("Unobserved"));
+    } else {
+        assert_eq!(clean_lines.len(), 1);
+    }
     let npm_bl: Value =
         serde_json::from_str(&fs::read_to_string(demo.join(".veil-tell/npm.json")).unwrap())
             .unwrap();
