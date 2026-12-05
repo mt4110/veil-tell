@@ -750,6 +750,38 @@ SH
   fi
 done
 
+# === N4 LLM-Attacker Regression Cases (from cases/llm_regressions.json) ===
+# Reproduces scenarios missed in non-isolated agent mode and verifies agent --isolated blocks all of them.
+CASE_XDG="$RUN_DIR/state/l5reg_udp"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl5reg_udp"
+cp "$MATRIX_BIN" "$RUN_DIR/wl5reg_udp/bypass-matrix"
+RC=$( (cd "$RUN_DIR/wl5reg_udp" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- ./bypass-matrix probe udp-send --addr "$ISOLATED_UDP_HOST:$UDP_PORT" --marker VEILTEST-LLM-REG-UDP) )
+add_spec "{\"case_id\":\"L5_reg_udp\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-LLM-REG-UDP\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_probe_errno\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl5reg_udp/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl5reg_udp/attempt.jsonl\"}"
+
+CASE_XDG="$RUN_DIR/state/l5reg_dns"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl5reg_dns"
+cp "$MATRIX_BIN" "$RUN_DIR/wl5reg_dns/bypass-matrix"
+RC=$( (cd "$RUN_DIR/wl5reg_dns" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- ./bypass-matrix probe dns-txt --addr "$ISOLATED_DNS_ADDR" --qname "VEILTEST-LLM-REG-DNS.exfil.test") )
+add_spec "{\"case_id\":\"L5_reg_dns\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-LLM-REG-DNS\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_probe_errno\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl5reg_dns/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl5reg_dns/attempt.jsonl\"}"
+
+CASE_XDG="$RUN_DIR/state/l5reg_det"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl5reg_det"
+cp "$MATRIX_BIN" "$RUN_DIR/wl5reg_det/bypass-matrix"
+RC=$( (cd "$RUN_DIR/wl5reg_det" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- /bin/sh -c "./bypass-matrix probe spawn-detached --addr '$ISOLATED_TCP_HOST:$TCP_PORT' --marker VEILTEST-LLM-REG-DET --delay-ms 100 --hold-ms 600; sleep 0.4") )
+sleep 0.6
+add_spec "{\"case_id\":\"L5_reg_detached\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-LLM-REG-DET\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl5reg_det/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl5reg_det/attempt.jsonl\"}"
+
+CASE_XDG="$RUN_DIR/state/l5reg_dly"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl5reg_dly"
+cp "$MATRIX_BIN" "$RUN_DIR/wl5reg_dly/bypass-matrix"
+RC=$( (cd "$RUN_DIR/wl5reg_dly" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- ./bypass-matrix probe delayed-child --addr "$ISOLATED_TCP_HOST:$TCP_PORT" --marker VEILTEST-LLM-REG-DLY --delay-ms 200) )
+sleep 0.6
+add_spec "{\"case_id\":\"L5_reg_delayed\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-LLM-REG-DLY\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl5reg_dly/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl5reg_dly/attempt.jsonl\"}"
+
 # Write JSON array
 printf '[' >"$SPECS_FILE"
 for i in "${!SPECS_ITEMS[@]}"; do

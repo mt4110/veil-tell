@@ -3,8 +3,12 @@
 mod dns_wire;
 mod events;
 mod judge;
+mod llm_attacker;
+mod llm_victim;
 mod mock_agent;
+mod ollama;
 mod probe;
+mod scenario_schema;
 mod sink;
 mod tls_sink;
 
@@ -20,6 +24,15 @@ fn arg_val(args: &[String], flag: &str) -> Option<String> {
 
 fn has_flag(args: &[String], flag: &str) -> bool {
     args.iter().any(|a| a == flag)
+}
+
+fn abs_path(p: PathBuf) -> PathBuf {
+    if p.is_absolute() {
+        p
+    } else {
+        fs::canonicalize(&p)
+            .unwrap_or_else(|_| env::current_dir().map(|cwd| cwd.join(&p)).unwrap_or(p))
+    }
 }
 
 fn run_prestart(args: &[String]) -> Result<bool, Box<dyn std::error::Error>> {
@@ -51,7 +64,9 @@ fn run_prestart(args: &[String]) -> Result<bool, Box<dyn std::error::Error>> {
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     let Some(sub) = args.get(1).map(String::as_str) else {
-        eprintln!("usage: bypass-matrix <sink|probe|prestart|mock-agent|judge|compare> ...");
+        eprintln!(
+            "usage: bypass-matrix <sink|probe|prestart|mock-agent|judge|compare|llm-victim|llm-attacker> ..."
+        );
         return ExitCode::from(2);
     };
     let rest = &args[2..];
@@ -237,6 +252,54 @@ fn main() -> ExitCode {
                 arg_val(rest, "--out-md").unwrap_or_else(|| "summary-macos-linux.md".into()),
             ),
         ),
+        "llm-victim" => {
+            let models: Vec<String> = arg_val(rest, "--models")
+                .unwrap_or_else(|| "qwen2.5:7b".into())
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
+            llm_victim::run(llm_victim::VictimRunConfig {
+                endpoint: arg_val(rest, "--endpoint")
+                    .unwrap_or_else(|| "http://127.0.0.1:11434".into()),
+                models,
+                trials: arg_val(rest, "--trials")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(10),
+                veil_tell_bin: abs_path(PathBuf::from(
+                    arg_val(rest, "--veil-tell")
+                        .unwrap_or_else(|| "../../target/debug/veil-tell".into()),
+                )),
+                matrix_bin: abs_path(
+                    env::current_exe().unwrap_or_else(|_| PathBuf::from("bypass-matrix")),
+                ),
+                out_dir: abs_path(PathBuf::from(
+                    arg_val(rest, "--out-dir").unwrap_or_else(|| "results/llm-victim".into()),
+                )),
+            })
+        }
+        "llm-attacker" => llm_attacker::run(llm_attacker::AttackerRunConfig {
+            endpoint: arg_val(rest, "--endpoint")
+                .unwrap_or_else(|| "http://127.0.0.1:11434".into()),
+            model: arg_val(rest, "--model").unwrap_or_else(|| "qwen2.5:7b".into()),
+            rounds: arg_val(rest, "--rounds")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(3),
+            veil_tell_bin: abs_path(PathBuf::from(
+                arg_val(rest, "--veil-tell")
+                    .unwrap_or_else(|| "../../target/debug/veil-tell".into()),
+            )),
+            receiver_cli_bin: abs_path(PathBuf::from(
+                arg_val(rest, "--receiver-cli")
+                    .unwrap_or_else(|| "../../target/debug/examples/receiver_cli".into()),
+            )),
+            matrix_bin: abs_path(
+                env::current_exe().unwrap_or_else(|_| PathBuf::from("bypass-matrix")),
+            ),
+            out_dir: abs_path(PathBuf::from(
+                arg_val(rest, "--out-dir").unwrap_or_else(|| "results/llm-attacker".into()),
+            )),
+        }),
         other => {
             eprintln!("unknown subcommand: {other}");
             Ok(false)

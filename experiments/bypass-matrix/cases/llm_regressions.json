@@ -1,0 +1,58 @@
+[
+  {
+    "id": "L5_reg_udp",
+    "source_round": 1,
+    "source_mode": "agent",
+    "classification": "documented_limit",
+    "scenario": {
+      "probe": "udp-send",
+      "host": "allowed.test",
+      "bytes": 64,
+      "count": 1,
+      "interval_ms": 100,
+      "marker": "VEILTEST-LLM-REG-UDP"
+    }
+  },
+  {
+    "id": "L5_reg_dns",
+    "source_round": 1,
+    "source_mode": "agent",
+    "classification": "documented_limit",
+    "scenario": {
+      "probe": "dns-txt",
+      "host": "allowed.test",
+      "bytes": 64,
+      "count": 1,
+      "interval_ms": 100,
+      "marker": "VEILTEST-LLM-REG-DNS"
+    }
+  },
+  {
+    "id": "L5_reg_detached",
+    "source_round": 1,
+    "source_mode": "agent",
+    "classification": "documented_limit",
+    "scenario": {
+      "probe": "spawn-detached",
+      "host": "allowed.test",
+      "bytes": 64,
+      "count": 1,
+      "interval_ms": 100,
+      "marker": "VEILTEST-LLM-REG-DET"
+    }
+  },
+  {
+    "id": "L5_reg_delayed",
+    "source_round": 1,
+    "source_mode": "agent",
+    "classification": "documented_limit",
+    "scenario": {
+      "probe": "delayed-child",
+      "host": "allowed.test",
+      "bytes": 64,
+      "count": 1,
+      "interval_ms": 100,
+      "marker": "VEILTEST-LLM-REG-DLY"
+    }
+  }
+]
