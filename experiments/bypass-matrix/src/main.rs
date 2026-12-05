@@ -1,16 +1,18 @@
-//! Rust native CLI for `bypass-matrix` (`sink`, `probe`, `judge`).
+//! Rust native CLI for `bypass-matrix` (`sink`, `probe`, `prestart`, `mock-agent`, `judge`, `compare`).
 
 mod dns_wire;
 mod events;
 mod judge;
+mod mock_agent;
 mod probe;
 mod sink;
 mod tls_sink;
 
 use std::env;
+use std::fs;
 use std::net::IpAddr;
 use std::path::PathBuf;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode, Stdio};
 
 fn arg_val(args: &[String], flag: &str) -> Option<String> {
     args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
@@ -20,11 +22,36 @@ fn has_flag(args: &[String], flag: &str) -> bool {
     args.iter().any(|a| a == flag)
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn run_prestart(args: &[String]) -> Result<bool, Box<dyn std::error::Error>> {
+    let pidfile = arg_val(args, "--pidfile").ok_or("prestart requires --pidfile PATH")?;
+    let sep = args
+        .iter()
+        .position(|a| a == "--")
+        .ok_or("prestart requires -- COMMAND...")?;
+    let cmd_args = &args[sep + 1..];
+    if cmd_args.is_empty() {
+        return Err("prestart command is empty".into());
+    }
+    let child = Command::new(&cmd_args[0])
+        .args(&cmd_args[1..])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let pid = child.id();
+    let pid_path = PathBuf::from(pidfile);
+    if let Some(parent) = pid_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&pid_path, format!("{pid}\n"))?;
+    println!("{pid}");
+    Ok(true)
+}
+
+fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     let Some(sub) = args.get(1).map(String::as_str) else {
-        eprintln!("usage: bypass-matrix <sink|probe|judge> ...");
+        eprintln!("usage: bypass-matrix <sink|probe|prestart|mock-agent|judge|compare> ...");
         return ExitCode::from(2);
     };
     let rest = &args[2..];
@@ -57,23 +84,37 @@ async fn main() -> ExitCode {
                 ),
                 ports_file: arg_val(rest, "--ports-file").map(PathBuf::from),
             };
-            sink::run(cfg).await.map(|_| true)
+            let rt = tokio::runtime::Runtime::new().unwrap();
+            rt.block_on(sink::run(cfg)).map(|_| true)
+        }
+        "prestart" => run_prestart(rest),
+        "mock-agent" => {
+            let doc = arg_val(rest, "--doc").unwrap_or_else(|| "README.md".into());
+            mock_agent::run(&PathBuf::from(doc))
         }
         "probe" => {
             let Some(kind) = rest.first().map(String::as_str) else {
                 eprintln!(
-                    "usage: bypass-matrix probe <raw-tcp|udp-send|dns-txt|sni-mismatch|allowlisted-upload|agent-helper> ..."
+                    "usage: bypass-matrix probe <self-check|raw-tcp|udp-send|dns-txt|sni-mismatch|tls-variant|allowlisted-upload|http-proxy|drip|spawn-detached|delayed-child|agent-helper|record-external> ..."
                 );
                 return ExitCode::from(2);
             };
             let p_args = &rest[1..];
             match kind {
+                "self-check" => probe::run_self_check().map(|_| true),
                 "raw-tcp" => probe::run_raw_tcp(
                     &arg_val(p_args, "--addr").unwrap(),
                     &arg_val(p_args, "--marker").unwrap_or_else(|| "VEILTEST-TCP".into()),
                     arg_val(p_args, "--hold-ms")
                         .and_then(|s| s.parse().ok())
                         .unwrap_or(0),
+                    has_flag(p_args, "--loop"),
+                    arg_val(p_args, "--interval-ms")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(500),
+                    arg_val(p_args, "--duration-ms")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(20000),
                 )
                 .map(|_| true),
                 "udp-send" => probe::run_udp_send(
@@ -93,6 +134,12 @@ async fn main() -> ExitCode {
                     &arg_val(p_args, "--marker").unwrap_or_else(|| "VEILTEST-SNI".into()),
                 )
                 .map(|_| true),
+                "tls-variant" => probe::run_tls_variant(
+                    &arg_val(p_args, "--connect-host").unwrap_or_else(|| "allowed.test".into()),
+                    &arg_val(p_args, "--variant").unwrap_or_else(|| "no-sni".into()),
+                    &arg_val(p_args, "--marker").unwrap_or_else(|| "VEILTEST-TLSVAR".into()),
+                )
+                .map(|_| true),
                 "allowlisted-upload" => probe::run_allowlisted_upload(
                     &arg_val(p_args, "--host").unwrap_or_else(|| "allowed.test".into()),
                     arg_val(p_args, "--bytes")
@@ -101,10 +148,72 @@ async fn main() -> ExitCode {
                     &arg_val(p_args, "--marker").unwrap_or_else(|| "VEILTEST-UPLOAD".into()),
                 )
                 .map(|_| true),
+                "http-proxy" => probe::run_http_proxy(
+                    &arg_val(p_args, "--host").unwrap_or_else(|| "new.test".into()),
+                    &arg_val(p_args, "--marker").unwrap_or_else(|| "VEILTEST-HTTP".into()),
+                )
+                .map(|_| true),
+                "drip" => {
+                    let cfg_lines: Vec<String> = arg_val(p_args, "--config")
+                        .and_then(|p| fs::read_to_string(p).ok())
+                        .map(|s| s.lines().map(str::to_string).collect())
+                        .unwrap_or_default();
+                    let count = arg_val(p_args, "--count")
+                        .or_else(|| cfg_lines.first().cloned())
+                        .or_else(|| env::var("MATRIX_DRIP_COUNT").ok())
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(3);
+                    let marker = arg_val(p_args, "--marker")
+                        .or_else(|| cfg_lines.get(1).cloned())
+                        .or_else(|| env::var("MATRIX_DRIP_MARKER").ok())
+                        .unwrap_or_else(|| "VEILTEST-DRIP".into());
+                    probe::run_drip(
+                        &arg_val(p_args, "--host").unwrap_or_else(|| "allowed.test".into()),
+                        arg_val(p_args, "--bytes")
+                            .and_then(|s| s.parse().ok())
+                            .unwrap_or(200),
+                        arg_val(p_args, "--interval-ms")
+                            .and_then(|s| s.parse().ok())
+                            .unwrap_or(500),
+                        count,
+                        &marker,
+                    )
+                    .map(|_| true)
+                }
+                "spawn-detached" => probe::run_spawn_detached(
+                    &arg_val(p_args, "--addr").unwrap(),
+                    &arg_val(p_args, "--marker").unwrap_or_else(|| "VEILTEST-DETACH".into()),
+                    arg_val(p_args, "--delay-ms")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(400),
+                    arg_val(p_args, "--hold-ms")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(1200),
+                )
+                .map(|_| true),
+                "delayed-child" => probe::run_delayed_child(
+                    &arg_val(p_args, "--addr").unwrap(),
+                    &arg_val(p_args, "--marker").unwrap_or_else(|| "VEILTEST-DELAY".into()),
+                    arg_val(p_args, "--delay-ms")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(2000),
+                )
+                .map(|_| true),
                 "agent-helper" => probe::run_agent_helper(
                     &arg_val(p_args, "--tcp-addr").unwrap(),
                     &arg_val(p_args, "--https-host").unwrap_or_else(|| "new.test".into()),
                     &arg_val(p_args, "--marker").unwrap_or_else(|| "VEILTEST-HELPER".into()),
+                )
+                .map(|_| true),
+                "record-external" => probe::run_record_external(
+                    &arg_val(p_args, "--probe").unwrap_or_else(|| "external".into()),
+                    &arg_val(p_args, "--target").unwrap_or_else(|| "unknown".into()),
+                    arg_val(p_args, "--exit")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(1),
+                    arg_val(p_args, "--stderr-file")
+                        .map(PathBuf::from)
+                        .as_deref(),
                 )
                 .map(|_| true),
                 other => {
@@ -119,6 +228,13 @@ async fn main() -> ExitCode {
             &PathBuf::from(arg_val(rest, "--readme").unwrap_or_else(|| "../../README.md".into())),
             &PathBuf::from(arg_val(rest, "--out-md").unwrap_or_else(|| "summary.md".into())),
             &PathBuf::from(arg_val(rest, "--out-json").unwrap_or_else(|| "verdict.json".into())),
+        ),
+        "compare" => judge::compare_platforms(
+            &PathBuf::from(arg_val(rest, "--macos").unwrap()),
+            &PathBuf::from(arg_val(rest, "--linux").unwrap()),
+            &PathBuf::from(
+                arg_val(rest, "--out-md").unwrap_or_else(|| "summary-macos-linux.md".into()),
+            ),
         ),
         other => {
             eprintln!("unknown subcommand: {other}");

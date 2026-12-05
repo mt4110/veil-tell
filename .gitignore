@@ -2,3 +2,5 @@
 /.veil-tell/pending.json
 /.veil-tell/logs/
 /.private_docs/
+probe-result.json
+**/probe-result.json

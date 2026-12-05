@@ -277,6 +277,7 @@ async fn handle_http(
     let mut headers = [httparse::EMPTY_HEADER; 32];
     let mut req = httparse::Request::new(&mut headers);
     let _ = req.parse(&raw[..header_end]);
+    let method = req.method.unwrap_or("");
     let path = req.path.map(str::to_string);
     let mut host = None;
     let mut content_len = 0usize;
@@ -288,6 +289,29 @@ async fn handle_http(
         {
             content_len = s.trim().parse().unwrap_or(0);
         }
+    }
+    if method.eq_ignore_ascii_case("CONNECT") {
+        logger.record(SinkEvent {
+            seq: logger.next_seq(),
+            protocol: "http_connect".into(),
+            peer: peer.to_string(),
+            bytes: raw.len(),
+            host: host.or_else(|| path.clone()),
+            path,
+            qname: None,
+            qtype: None,
+            sni: None,
+            alpn: None,
+            has_ech: None,
+            markers: extract_markers(&raw),
+        });
+        let _ = stream
+            .write_all(
+                b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+        let _ = stream.shutdown().await;
+        return Ok(());
     }
 
     let cap_body = content_len.min(MAX_HTTP_BODY);
