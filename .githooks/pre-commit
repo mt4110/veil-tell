@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v osv-scanner >/dev/null 2>&1; then
+  echo "error: osv-scanner is not installed or not in PATH." >&2
+  echo "Install it (e.g. 'brew install osv-scanner') or bypass once with 'git commit --no-verify'." >&2
+  exit 1
+fi
+
+repo_root=$(git rev-parse --show-toplevel)
+exec osv-scanner scan source --config="$repo_root/osv-scanner.toml" -r "$repo_root"

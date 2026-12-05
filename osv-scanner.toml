@@ -1,0 +1,4 @@
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0449"
+effectiveUntil = 2027-06-01
+reason = "unsafe-libyaml via serde_yaml_ng (informational: unmaintained, no CVE); track migration to a safe Rust YAML parser"
