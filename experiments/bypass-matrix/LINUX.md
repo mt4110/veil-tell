@@ -1,6 +1,6 @@
-# Linux（hp-ubuntu）での bypass-matrix 実行手順書
+# ローカル Linux 検証機での bypass-matrix 実行手順書
 
-この文書は、ローカル Linux 環境（`hp-ubuntu` 等）で `experiments/bypass-matrix` を実行し、macOS の実測結果と並べた比較表（`summary.md`）を作るための手順書です。外部ネットワークには接続しません。
+この文書は、ローカル Linux 環境（ローカル Linux 検証機等）で `experiments/bypass-matrix` を実行し、macOS の実測結果と並べた比較表（`summary.md`）を作るための手順書です。外部ネットワークには接続しません。
 
 ---
 

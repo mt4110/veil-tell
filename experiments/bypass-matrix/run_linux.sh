@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux (hp-ubuntu) closed-environment runner for bypass-matrix.
+# Linux (local verification host) closed-environment runner for bypass-matrix.
 # Records kernel, bubblewrap, userns, AppArmor, and glibc NSS state before running the matrix.
 set -euo pipefail
 

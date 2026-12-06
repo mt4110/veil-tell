@@ -15,7 +15,7 @@
 - [src/public_matrix.rs](src/public_matrix.rs): [matrix_rows.json](matrix_rows.json) に基づくマルチプラットフォーム公開データ（`results.json`）およびサニタイズ済み証拠生成（`export`）
 - [src/render.rs](src/render.rs): 決定的な公開バイパス表 Markdown 生成（`render`）および厳格検証（`verify-public`）
 - [run_matrix.sh](run_matrix.sh): L0（対照）〜 L4（模擬エージェント・パッケージフック）および L5 回帰ケースをエフェメラルポートで実行し、`results/<UTC-timestamp>/summary.md`, `verdict.json`, `meta.json` を生成（`--case <id>` 単発実行、`--repeat-sampling <N>` 対応）
-- [run_linux.sh](run_linux.sh) & [LINUX_HP_UBUNTU.md](LINUX_HP_UBUNTU.md): Linux（`hp-ubuntu` 等）用の環境診断記録（`env.txt`）付きランナーと手順書
+- [run_linux.sh](run_linux.sh) & [LINUX.md](LINUX.md): ローカル Linux 検証機用の環境診断記録（`env.txt`）付きランナーと手順書
 
 ## 実行方法
 
@@ -25,7 +25,7 @@ macOS:
 ./experiments/bypass-matrix/run_matrix.sh
 ```
 
-Linux（`hp-ubuntu`）:
+Linux（ローカル Linux 検証機）:
 
 ```sh
 ./experiments/bypass-matrix/run_linux.sh
