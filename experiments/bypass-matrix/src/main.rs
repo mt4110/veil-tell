@@ -1,13 +1,17 @@
-//! Rust native CLI for `bypass-matrix` (`sink`, `probe`, `prestart`, `mock-agent`, `judge`, `compare`).
+//! Rust native CLI for `bypass-matrix` (`sink`, `probe`, `prestart`, `mock-agent`, `judge`, `compare`, `meta`, `export`, `render`, `verify-public`).
 
 mod dns_wire;
 mod events;
 mod judge;
 mod llm_attacker;
 mod llm_victim;
+mod meta_collect;
 mod mock_agent;
 mod ollama;
 mod probe;
+mod public_matrix;
+mod render;
+mod sanitize;
 mod scenario_schema;
 mod sink;
 mod tls_sink;
@@ -65,7 +69,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     let Some(sub) = args.get(1).map(String::as_str) else {
         eprintln!(
-            "usage: bypass-matrix <sink|probe|prestart|mock-agent|judge|compare|llm-victim|llm-attacker> ..."
+            "usage: bypass-matrix <sink|probe|prestart|mock-agent|judge|compare|meta|export|render|verify-public|llm-victim|llm-attacker> ..."
         );
         return ExitCode::from(2);
     };
@@ -252,6 +256,100 @@ fn main() -> ExitCode {
                 arg_val(rest, "--out-md").unwrap_or_else(|| "summary-macos-linux.md".into()),
             ),
         ),
+        "meta" => {
+            let repo_root = abs_path(PathBuf::from(
+                arg_val(rest, "--repo-root").unwrap_or_else(|| "../..".into()),
+            ));
+            let out_path =
+                PathBuf::from(arg_val(rest, "--out").unwrap_or_else(|| "meta.json".into()));
+            meta_collect::collect_run_meta(&repo_root, &out_path).map(|_| true)
+        }
+        "export" => {
+            let repo_root = abs_path(PathBuf::from(
+                arg_val(rest, "--repo-root").unwrap_or_else(|| "../..".into()),
+            ));
+            let rows_path = abs_path(PathBuf::from(
+                arg_val(rest, "--rows").unwrap_or_else(|| "matrix_rows.json".into()),
+            ));
+            let out_json = PathBuf::from(
+                arg_val(rest, "--out")
+                    .unwrap_or_else(|| "../../docs/bypass-matrix/results.json".into()),
+            );
+            let evidence_dir = PathBuf::from(
+                arg_val(rest, "--evidence-dir")
+                    .unwrap_or_else(|| "../../docs/bypass-matrix/evidence".into()),
+            );
+            public_matrix::run_export(public_matrix::ExportConfig {
+                repo_root,
+                rows_path,
+                macos_dir: arg_val(rest, "--macos").map(|p| abs_path(PathBuf::from(p))),
+                linux_dir: arg_val(rest, "--linux").map(|p| abs_path(PathBuf::from(p))),
+                out_json,
+                evidence_dir,
+                allow_partial: has_flag(rest, "--allow-partial"),
+                allow_unverified_meta: has_flag(rest, "--allow-unverified-meta"),
+                allow_dirty: has_flag(rest, "--allow-dirty"),
+            })
+            .map(|_| true)
+        }
+        "render" => {
+            let repo_root = abs_path(PathBuf::from(
+                arg_val(rest, "--repo-root").unwrap_or_else(|| "../..".into()),
+            ));
+            let in_json = PathBuf::from(
+                arg_val(rest, "--in")
+                    .unwrap_or_else(|| "../../docs/bypass-matrix/results.json".into()),
+            );
+            let rows_path =
+                PathBuf::from(arg_val(rest, "--rows").unwrap_or_else(|| "matrix_rows.json".into()));
+            let out_md = PathBuf::from(
+                arg_val(rest, "--out").unwrap_or_else(|| "../../docs/bypass-matrix.md".into()),
+            );
+            render::run_render_cli(
+                &in_json,
+                &rows_path,
+                &out_md,
+                &repo_root,
+                has_flag(rest, "--strict"),
+                has_flag(rest, "--draft"),
+                has_flag(rest, "--check"),
+            )
+            .map(|_| true)
+        }
+        "verify-public" => {
+            let repo_root = abs_path(PathBuf::from(
+                arg_val(rest, "--repo-root").unwrap_or_else(|| "../..".into()),
+            ));
+            let in_json = PathBuf::from(
+                arg_val(rest, "--in")
+                    .unwrap_or_else(|| "../../docs/bypass-matrix/results.json".into()),
+            );
+            let rows_path =
+                PathBuf::from(arg_val(rest, "--rows").unwrap_or_else(|| "matrix_rows.json".into()));
+            let md_path = PathBuf::from(
+                arg_val(rest, "--md").unwrap_or_else(|| "../../docs/bypass-matrix.md".into()),
+            );
+            render::run_verify_public_cli(
+                &in_json,
+                &rows_path,
+                &md_path,
+                &repo_root,
+                !has_flag(rest, "--draft"),
+            )
+            .map(|_| true)
+        }
+        "aggregate-sampling" => {
+            let out_path = PathBuf::from(
+                arg_val(rest, "--out").unwrap_or_else(|| "sampling_runs.json".into()),
+            );
+            let mut inputs = Vec::new();
+            for w in rest.windows(2) {
+                if w[0] == "--in" {
+                    inputs.push(PathBuf::from(&w[1]));
+                }
+            }
+            meta_collect::aggregate_sampling_runs(&inputs, &out_path).map(|_| true)
+        }
         "llm-victim" => {
             let models: Vec<String> = arg_val(rest, "--models")
                 .unwrap_or_else(|| "qwen2.5:7b".into())

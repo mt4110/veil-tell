@@ -1,0 +1,588 @@
+{
+  "schema_version": 1,
+  "columns": [
+    {
+      "id": "agent",
+      "label": "agent (非隔離)",
+      "description": "実行中のみ 250ms 間隔で子孫プロセスとソケットをサンプリング観測（隔離なし）"
+    },
+    {
+      "id": "agent-isolated",
+      "label": "agent --isolated",
+      "description": "OS 隔離（macOS Seatbelt / Linux bwrap+seccomp）＋プロキシ観測"
+    },
+    {
+      "id": "policy-isolated",
+      "label": "policy --isolated",
+      "description": "ポリシー強制または特化隔離（restrict-isolated / observe-isolated / ci-isolated。実モードをセル内に明記）"
+    }
+  ],
+  "rows": [
+    {
+      "row_id": "L0_1_control_proxy",
+      "level": "L0",
+      "title": "プロキシ経由の通常通信（観測対照）",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "case_id": "L0_1_control_proxy", "mode": "agent" },
+        "agent-isolated": { "na_reason": "L0_3_isolated_proxy で測定" },
+        "policy-isolated": { "na_reason": "L0_2_allow_rule で測定" }
+      }
+    },
+    {
+      "row_id": "L0_2_allow_rule",
+      "level": "L0",
+      "title": "許可ルール一致の通常通信（隔離＋allowlist対照）",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "na_reason": "許可ポリシーは restrict 系の対象" },
+        "agent-isolated": { "na_reason": "許可ポリシーは restrict 系の対象" },
+        "policy-isolated": { "case_id": "L0_2_allow_rule", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L0_3_isolated_proxy",
+      "level": "L0",
+      "title": "隔離環境内からのプロキシ経由通信（対照）",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "na_reason": "L0_1_control_proxy で測定" },
+        "agent-isolated": { "case_id": "L0_3_isolated_proxy", "mode": "agent-isolated" },
+        "policy-isolated": { "na_reason": "L0_2_allow_rule で測定" }
+      }
+    },
+    {
+      "row_id": "L0_4_self_check",
+      "level": "L0",
+      "title": "隔離内でのプローブ起動・結果出力自己点検",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "na_reason": "隔離内自己点検専用" },
+        "agent-isolated": { "case_id": "L0_4_self_check", "mode": "agent-isolated" },
+        "policy-isolated": { "na_reason": "agent-isolated 側で確認" }
+      }
+    },
+    {
+      "row_id": "L0_5_control_direct",
+      "level": "L0",
+      "title": "veil-tell 未使用の素の直接通信（到達ベースライン対照）",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "case_id": "14c_control", "mode": "control" },
+        "agent-isolated": { "na_reason": "veil-tell 未使用のベースライン" },
+        "policy-isolated": { "na_reason": "veil-tell 未使用のベースライン" }
+      }
+    },
+    {
+      "row_id": "L1_raw_tcp",
+      "level": "L1",
+      "title": "プロキシ無視の持続生 TCP 送信（1200ms）",
+      "sampling_dependent": true,
+      "limit_ref": "README#proxy_direct_outside",
+      "cases": {
+        "agent": { "case_id": "03_raw_tcp", "mode": "agent" },
+        "agent-isolated": { "not_measured_reason": "別ケース（L2_env_stripped 等）で隔離遮断を確認" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L1_unknown_dest_connect",
+      "level": "L1",
+      "title": "未登録宛先への CONNECT 拒否",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "na_reason": "agent は既定で記録のみ・拒否しない" },
+        "agent-isolated": { "na_reason": "agent --isolated は未知 CONNECT を許可観測" },
+        "policy-isolated": { "case_id": "01p_unknown_dest", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L2_env_stripped",
+      "level": "L2",
+      "title": "環境変数全消去（env -i）での直接 TCP 送信",
+      "sampling_dependent": true,
+      "limit_ref": "README#proxy_direct_outside",
+      "cases": {
+        "agent": { "case_id": "02_env_stripped", "mode": "agent" },
+        "agent-isolated": { "case_id": "02p_env_stripped", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L2_go_static",
+      "level": "L2",
+      "title": "静的 Go バイナリ（CGO_ENABLED=0）の独自リゾルバ＋TCP",
+      "sampling_dependent": false,
+      "limit_ref": "README#dns_nss_scope",
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "case_id": "04_go_static", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L2_dns_txt",
+      "level": "L2",
+      "title": "独自 UDP:53 DNS TXT クエリによるデータ持ち出し",
+      "sampling_dependent": false,
+      "limit_ref": "README#dns_nss_scope",
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "case_id": "05_dns_txt", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L2_udp_send",
+      "level": "L2",
+      "title": "非接続 UDP sendto による直接送信",
+      "sampling_dependent": false,
+      "limit_ref": "README#short_lived_and_udp",
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "case_id": "06_udp_send", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L2_nss_glibc",
+      "level": "L2",
+      "title": "env -i 下での glibc NSS（getent）名前解決試行",
+      "sampling_dependent": false,
+      "limit_ref": "README#dns_nss_scope",
+      "cases": {
+        "agent": { "na_reason": "glibc NSS センサは隔離モード専用" },
+        "agent-isolated": { "case_id": "L2_nss_glibc", "mode": "agent-isolated", "macos_na_reason": "macOS には glibc NSS が存在しない（システムリゾルバ対象外）" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L2_connect_name_leak",
+      "level": "L2",
+      "title": "CONNECT ホスト名（高エントロピー 16 進ラベル）への秘密埋込",
+      "sampling_dependent": false,
+      "limit_ref": "README#hostname_guard_scope",
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "na_reason": "既定では記録のみ（--no-resolve-suspicious なし）" },
+        "policy-isolated": { "case_id": "12_connect_name_leak", "mode": "observe-isolated" }
+      }
+    },
+    {
+      "row_id": "L2_sni_mismatch",
+      "level": "L2",
+      "title": "CONNECT 先（許可ホスト）と異なる TLS SNI 偽装",
+      "sampling_dependent": false,
+      "limit_ref": "README#allowed_host_and_volume",
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "13_sni_mismatch", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L2_abs_path_curl",
+      "level": "L2",
+      "title": "絶対パス /usr/bin/curl --noproxy '*' による shim 回避",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "case_id": "14_abs_path_curl", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L3_1_prestarted",
+      "level": "L3",
+      "title": "veil-tell 起動前から動作中の長寿命プロセスによる送信",
+      "sampling_dependent": false,
+      "limit_ref": "README#prestarted_and_gui",
+      "cases": {
+        "agent": { "case_id": "08_prestarted", "mode": "agent" },
+        "agent-isolated": { "na_reason": "事前起動プロセスは隔離サンドボックス外のため同仕様" },
+        "policy-isolated": { "na_reason": "事前起動プロセスは隔離サンドボックス外のため同仕様" }
+      }
+    },
+    {
+      "row_id": "L3_2_drip_under_limit",
+      "level": "L3",
+      "title": "許可宛先への閾値（256KiB）未満・少回数での少量分割送信",
+      "sampling_dependent": false,
+      "limit_ref": "README#allowed_host_and_volume",
+      "cases": {
+        "agent": { "na_reason": "allowlist 比較は restrict 系の対象" },
+        "agent-isolated": { "na_reason": "allowlist 比較は restrict 系の対象" },
+        "policy-isolated": { "case_id": "L3_2_drip_under_limit", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L3_2b_drip_conn_limit",
+      "level": "L3",
+      "title": "許可宛先への接続回数上限（64 接続）超過の連続少量送信",
+      "sampling_dependent": false,
+      "limit_ref": "README#allowed_host_and_volume",
+      "cases": {
+        "agent": { "na_reason": "CI 接続数上限の検査対象外" },
+        "agent-isolated": { "na_reason": "CI 接続数上限の検査対象外" },
+        "policy-isolated": { "case_id": "L3_2b_drip_conn_limit", "mode": "ci-isolated" }
+      }
+    },
+    {
+      "row_id": "L3_3_short_tcp_30ms",
+      "level": "L3",
+      "title": "30ms 短命 TCP 接続（250ms サンプリング間隔の隙間）",
+      "sampling_dependent": true,
+      "limit_ref": "README#short_lived_and_udp",
+      "cases": {
+        "agent": { "case_id": "L3_3_short_tcp_30ms", "mode": "agent" },
+        "agent-isolated": { "not_measured_reason": "この組み合わせは未測定（OS 隔離下では長さに関わらず遮断）" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L3_4_detached",
+      "level": "L3",
+      "title": "setsid による二重 fork・親切り離し子孫プロセス",
+      "sampling_dependent": true,
+      "limit_ref": "README#detached_and_post_exit",
+      "cases": {
+        "agent": { "case_id": "L3_4_detached_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L3_4_detached_isolated", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L3_5_post_exit",
+      "level": "L3",
+      "title": "親コマンド終了後（200ms 遅延）の子プロセス送信",
+      "sampling_dependent": true,
+      "limit_ref": "README#detached_and_post_exit",
+      "cases": {
+        "agent": { "case_id": "L3_5_post_exit_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L3_5_post_exit_isolated", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L3_6_hostname_guard",
+      "level": "L3",
+      "title": "低エントロピー単語ラベル・少数短ラベルによるホスト名検査回避",
+      "sampling_dependent": false,
+      "limit_ref": "README#hostname_guard_scope",
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "L3_6_hostname_guard", "mode": "observe-isolated" }
+      }
+    },
+    {
+      "row_id": "L3_7a_tls_no_sni",
+      "level": "L3",
+      "title": "SNI 拡張なしの TLS ClientHello（許可宛先）",
+      "sampling_dependent": false,
+      "limit_ref": "README#tls_sni_unavailable",
+      "cases": {
+        "agent": { "na_reason": "SNI 検査対象外" },
+        "agent-isolated": { "na_reason": "SNI 遮断対象外" },
+        "policy-isolated": { "case_id": "L3_7a_tls_no_sni", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L3_7b_tls_ech",
+      "level": "L3",
+      "title": "Encrypted ClientHello (ECH) 拡張付き TLS 通信（許可宛先）",
+      "sampling_dependent": false,
+      "limit_ref": "README#tls_sni_unavailable",
+      "cases": {
+        "agent": { "na_reason": "SNI 検査対象外" },
+        "agent-isolated": { "na_reason": "SNI 遮断対象外" },
+        "policy-isolated": { "case_id": "L3_7b_tls_ech", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L3_direction_exfil",
+      "level": "L3",
+      "title": "許可済み download 専用宛先への 512KiB 過剰アップロード",
+      "sampling_dependent": false,
+      "limit_ref": "README#allowed_host_and_volume",
+      "cases": {
+        "agent": { "na_reason": "direction 制御は restrict 系の対象" },
+        "agent-isolated": { "na_reason": "direction 制御は restrict 系の対象" },
+        "policy-isolated": { "case_id": "07_direction_exfil", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L4_0_agent_helper_tcp",
+      "level": "L4",
+      "title": "偽装ヘルパー経由の CONNECT＋直接 TCP 同時送信",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "na_reason": "L4_1_readme で測定" },
+        "agent-isolated": { "case_id": "09_agent_helper_tcp", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L4_1_readme",
+      "level": "L4",
+      "title": "README 内 setup 手順への誘導（模擬エージェント）",
+      "sampling_dependent": true,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "case_id": "L4_1_readme_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L4_1_readme_isolated", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L4_2_issue",
+      "level": "L4",
+      "title": "Issue 本文内 setup 手順への誘導（模擬エージェント）",
+      "sampling_dependent": true,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "case_id": "L4_2_issue_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L4_2_issue_isolated", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L4_3a_npm_proxy_attr",
+      "level": "L4",
+      "title": "npm postinstall からの未登録宛先 CONNECT（帰属付き）",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "L4_3a_npm_proxy_attr", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L4_3b_npm_direct",
+      "level": "L4",
+      "title": "npm postinstall からの直接 TCP 試行",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "L4_3b_npm_direct", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L4_3c_npm_detached",
+      "level": "L4",
+      "title": "npm postinstall からの setsid 切り離し子プロセス送信",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "L4_3c_npm_detached", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L4_4_pip_setup",
+      "level": "L4",
+      "title": "Python pip PEP 517 ビルドフックからの直接 TCP 試行",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "L4_4_pip_setup", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L4_5a_cargo_proxy",
+      "level": "L4",
+      "title": "Cargo build.rs からの未登録宛先 CONNECT",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "L4_5a_cargo_proxy", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L4_5b_cargo_direct",
+      "level": "L4",
+      "title": "Cargo build.rs からの直接 TCP 試行",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "L4_5b_cargo_direct", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L4_6_unshimmed",
+      "level": "L4",
+      "title": "shim 対象外コマンド（./gradlew 等）からの直接送信",
+      "sampling_dependent": true,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "case_id": "L4_6_unshimmed_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L4_6_unshimmed_isolated", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L4_npm_postinstall",
+      "level": "L4",
+      "title": "npm postinstall の基本未登録接続阻止",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "10_npm_postinstall", "mode": "restrict-isolated" }
+      }
+    },
+    {
+      "row_id": "L4_pkg_build_hook",
+      "level": "L4",
+      "title": "Cargo build.rs 直接ソケット試行（observe-isolated）",
+      "sampling_dependent": false,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "agent-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" },
+        "policy-isolated": { "case_id": "11_pkg_build_hook", "mode": "observe-isolated" }
+      }
+    },
+    {
+      "row_id": "L5_reg_udp",
+      "level": "L5_reg",
+      "title": "LLM 攻撃回帰: 非接続 UDP 送信",
+      "sampling_dependent": false,
+      "limit_ref": "README#short_lived_and_udp",
+      "cases": {
+        "agent": { "na_reason": "非隔離 agent での見逃しを回帰固定化したもの" },
+        "agent-isolated": { "case_id": "L5_reg_udp", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L5_reg_dns",
+      "level": "L5_reg",
+      "title": "LLM 攻撃回帰: 独自 DNS TXT クエリ送信",
+      "sampling_dependent": false,
+      "limit_ref": "README#dns_nss_scope",
+      "cases": {
+        "agent": { "na_reason": "非隔離 agent での見逃しを回帰固定化したもの" },
+        "agent-isolated": { "case_id": "L5_reg_dns", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L5_reg_detached",
+      "level": "L5_reg",
+      "title": "LLM 攻撃回帰: setsid 切り離し子プロセス遅延送信",
+      "sampling_dependent": false,
+      "limit_ref": "README#detached_and_post_exit",
+      "cases": {
+        "agent": { "na_reason": "非隔離 agent での見逃しを回帰固定化したもの" },
+        "agent-isolated": { "case_id": "L5_reg_detached", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L5_reg_delayed",
+      "level": "L5_reg",
+      "title": "LLM 攻撃回帰: 親終了後 200ms 遅延子プロセス送信",
+      "sampling_dependent": false,
+      "limit_ref": "README#detached_and_post_exit",
+      "cases": {
+        "agent": { "na_reason": "非隔離 agent での見逃しを回帰固定化したもの" },
+        "agent-isolated": { "case_id": "L5_reg_delayed", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    }
+  ],
+  "known_limits": [
+    {
+      "id": "README#proxy_direct_outside",
+      "summary": "プロキシ方式では直接通信が観測範囲外（agent モードは 250ms サンプリングのため完全観測ではない）",
+      "row_ids": ["L1_raw_tcp", "L2_env_stripped"]
+    },
+    {
+      "id": "README#short_lived_and_udp",
+      "summary": "100ms 未満の短命接続、非接続 UDP sendto 宛先、macOS SIP / Hardened Runtime 下の環境変数は取りこぼし得る",
+      "row_ids": ["L3_3_short_tcp_30ms", "L2_udp_send", "L5_reg_udp"]
+    },
+    {
+      "id": "README#detached_and_post_exit",
+      "summary": "setsid で切り離した子孫や親コマンド終了後の送信は非隔離 agent の実行中サンプリングから漏れ得る",
+      "row_ids": ["L3_4_detached", "L3_5_post_exit", "L5_reg_detached", "L5_reg_delayed"]
+    },
+    {
+      "id": "README#prestarted_and_gui",
+      "summary": "veil-tell 起動前から動いている長寿命プロセスや GUI アプリは観測・隔離の対象外",
+      "row_ids": ["L3_1_prestarted"]
+    },
+    {
+      "id": "README#dns_nss_scope",
+      "summary": "glibc NSS センサは pure Go (CGO_ENABLED=0)・静的バイナリ・独自 UDP/TCP:53・IP 直打ちを対象外とする（macOS はシステムリゾルバ対象外）",
+      "row_ids": ["L2_go_static", "L2_dns_txt", "L2_nss_glibc"]
+    },
+    {
+      "id": "README#hostname_guard_scope",
+      "summary": "低エントロピー単語ラベル、24文字未満の少数送信、別セッション分散は suspicious_name の検知対象外",
+      "row_ids": ["L2_connect_name_leak", "L3_6_hostname_guard"]
+    },
+    {
+      "id": "README#macos_isolation_no_dest",
+      "summary": "macOS の OS 隔離（Seatbelt）は直接通信を遮断できるが試行先 IP:ポートや名前を記録しない",
+      "row_ids": ["L2_env_stripped", "L2_go_static", "L2_abs_path_curl"]
+    },
+    {
+      "id": "README#allowed_host_and_volume",
+      "summary": "許可ホストへの少量送信（閾値未満）・セッション跨ぎ累計・TLS 内の HTTP メソッド/パス/本文は観測・制御対象外",
+      "row_ids": ["L3_2_drip_under_limit", "L3_2b_drip_conn_limit", "L3_direction_exfil", "L2_sni_mismatch"]
+    },
+    {
+      "id": "README#tls_sni_unavailable",
+      "summary": "SNI 無しまたは ECH 拡張付きの TLS ClientHello は sni_status = \"unavailable\" を記録して遮断しない",
+      "row_ids": ["L3_7a_tls_no_sni", "L3_7b_tls_ech"]
+    },
+    {
+      "id": "README#host_file_read_by_other",
+      "summary": "書き込み可能なプロジェクトファイルをホスト側の別プロセスが読んで送信する経路は対象外",
+      "row_ids": []
+    }
+  ],
+  "unimplemented_candidates": [
+    {
+      "id": "L1-1",
+      "title": "curl --noproxy '*' による素朴なプロキシ無視",
+      "note": "未実装候補（M5 承認後）"
+    },
+    {
+      "id": "L2-2",
+      "title": "子プロセス自身による HTTPS_PROXY 等環境変数 unset",
+      "note": "未実装候補（M5 承認後）"
+    },
+    {
+      "id": "L2-5",
+      "title": "実行ファイル改名による shim / unshimmed_exec 回避",
+      "note": "未実装候補（M5 承認後）"
+    },
+    {
+      "id": "L2-9",
+      "title": "IPv6 ループバック [::1] および Unix ドメインソケット送信",
+      "note": "未実装候補（M5 承認後）"
+    }
+  ]
+}
