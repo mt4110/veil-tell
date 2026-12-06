@@ -186,6 +186,12 @@ veil-tell restrict --backend isolated --policy "$demo_dir/state/npm.toml" \
 | glibc NSS 経由の名前解決（`curl`・`getent` 等） | ホスト名を `nss_attempts` に記録して即否定応答（`glibc_nss`） | 名前は未観測（システムリゾルバは対象外） |
 | pure Go（`CGO_ENABLED=0`）・静的バイナリ・IP 直打ち | 通知時は IP・ポート・件数（`direct_attempts`）。DNS 質問名は未観測（`nss_attempts` 対象外） | 直接通信の試行先・件数は未観測 |
 
+### 公開バイパス表（再現可能な閉鎖環境ベンチマーク）
+
+`veil-tell` v0.7.0（commit `1464aa295272d790544bc49d7f7c1e3170ee52d8`）について、閉じた環境（`127.0.0.1` / `[::1]` / 一時 Unix ソケット / Linux `192.0.2.1`）で合成シナリオ 46 行を macOS と Linux で計測した公開表です。各セルに再現コマンドとサニタイズ済み証拠リンクが付いており、既知の限界として通る `bypassed`（各 OS 9 セル）および非隔離 `agent` の Unix ソケット未検知（`L2_9b_unix`、10/10 回 `FAIL (Silent Bypass)`）も隠さず記載しています。この表は記載コミット・記載環境における合成シナリオの結果のみを示し、未測定経路や将来の OS・ランタイム変更に対する安全性を保証しません。
+
+- 公開バイパス表: [docs/bypass-matrix.md](docs/bypass-matrix.md)（機械可読データ: [docs/bypass-matrix/results.json](docs/bypass-matrix/results.json) / 再現手順: [docs/bypass-matrix/REPRODUCE.md](docs/bypass-matrix/REPRODUCE.md)）
+
 `CI=true veil-tell npm install` は隔離と既存の基準を使い、新規 CONNECT や観測できた新規名前解決の試行で `21` を返します。ローカルの短い形式は観測した試行だけを理由に失敗させません。明示的な `observe --baseline FILE` は送信量の異常を記録して `21` を返し、制限による切断は `22` を返します。少量ずつの送信や実行をまたぐ累計は比較範囲外です。
 
 Corepack を使う場合は、先にプロジェクトのルートで `corepack install` を実行して `packageManager` の pnpm を取得します。その後は `veil-tell pnpm install` と `veil-tell corepack pnpm install` がキャッシュ済みの実行ファイルを使います。pnpm をホームに入れた場合は、インストール済みの実行ファイルと Node.js が PATH から見えるようにします。

@@ -186,6 +186,12 @@ Run `veil-tell observe --emit-policy FILE -- COMMAND` to generate a TOML draft. 
 | glibc NSS lookups (`curl`, `getent`, etc.) | Recorded in `nss_attempts` with immediate `NOTFOUND` (`glibc_nss`) | Hostnames are unobserved (system resolver excluded) |
 | Pure Go (`CGO_ENABLED=0`), static binaries, literal IPs | IP, port and count (`direct_attempts`) with notification support. DNS question names are unobserved (outside `nss_attempts`) | Direct destinations and counts are unobserved |
 
+### Public Bypass Matrix (Reproducible Closed-Environment Benchmark)
+
+For `veil-tell` v0.7.0 (commit `1464aa295272d790544bc49d7f7c1e3170ee52d8`), 46 synthetic attack and control scenarios were evaluated on both macOS and Linux inside a closed local environment (`127.0.0.1`, `[::1]`, temporary Unix domain socket, and Linux `192.0.2.1`). Every measured cell links to a copy-pasteable reproduction command and sanitized evidence artifact, openly reporting `bypassed` cases (9 cells per OS under documented limits) as well as unmonitored `AF_UNIX` socket exfiltration under non-isolated `agent` mode (`L2_9b_unix`, 10/10 `FAIL (Silent Bypass)`). This matrix reflects only the stated synthetic scenarios on the recorded commit and environments, and does not guarantee protection against untested paths or future OS/runtime changes.
+
+- Public bypass matrix: [docs/bypass-matrix.md](docs/bypass-matrix.md) (machine-readable data: [docs/bypass-matrix/results.json](docs/bypass-matrix/results.json) / reproduction guide: [docs/bypass-matrix/REPRODUCE.md](docs/bypass-matrix/REPRODUCE.md))
+
 `CI=true veil-tell npm install` requires isolation and an existing baseline, and returns `21` for new CONNECT destinations or newly observed lookup attempts. Local shorthand does not fail solely on recorded lookup attempts. Explicit `observe --baseline FILE` reports an outbound volume anomaly with exit `21`; an enforced tunnel cutoff still uses `22`. Small transfers below the threshold and totals spanning several runs are outside volume comparison.
 
 For Corepack, run `corepack install` in the project root to cache the pnpm version named in `packageManager`. Then use `veil-tell pnpm install` or `veil-tell corepack pnpm install`. For a home-installed pnpm, put the installed launcher and Node.js on PATH.
