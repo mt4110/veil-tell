@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
+- Remove the `cargo build` fallback from `action.yml`; install and execute only prebuilt GitHub Release binaries verified against `SHA256SUMS`, `cosign verify-blob` keyless OIDC signatures, and `veil-tell --version` (and attach per-archive `.sigstore.json` bundles and checksums directly to GitHub Releases in `.github/workflows/release-build.yml`, verified offline via `tests/action_verify.sh`).
 - Surface `not_observed` / `sampled` coverage and proxy fallbacks (`backend_fallback`) in `veil-tell log`, `agent` stderr output, and `veil-tell summary`.
 - Add `--strict-coverage` to `observe`, `restrict`, and `agent` to fail with exit `125` before launching a child when direct-attempt coverage cannot be observed.
 - Inspect CONNECT hostnames before DNS resolution / upstream forwarding (`hostname_guard`) to flag `suspicious_name`, and add `--no-resolve-suspicious` (enabled by default in `ci`) to reject before resolution.

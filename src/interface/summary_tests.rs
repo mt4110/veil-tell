@@ -281,8 +281,10 @@ fn yaml_action_and_template_contracts() {
     assert!(!comment_if.contains("steps.check.outputs.status == '21'"));
 
     assert!(!action_text.contains("destination-summary.py"));
-    assert_eq!(template_data["env"]["VEIL_TELL_VERSION"], "0.6.0");
-    assert!(action_text.contains("version=0.6.0"));
+    assert!(!action_text.contains("cargo"));
+    assert!(action_data["inputs"]["version"].is_object());
+    assert_eq!(template_data["env"]["VEIL_TELL_VERSION"], "0.7.0");
+    assert!(action_text.contains("v0.7.0"));
 
     let job_steps = template_data["jobs"]["npm-destinations"]["steps"]
         .as_array()
