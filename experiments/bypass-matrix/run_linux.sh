@@ -72,5 +72,5 @@ fi
 (cd "$ROOT_DIR" && cargo build --locked --bins --examples)
 (cd "$MATRIX_DIR" && cargo build --locked --offline)
 
-MATRIX_STAMP="$STAMP" "$MATRIX_DIR/run_matrix.sh"
+MATRIX_STAMP="$STAMP" "$MATRIX_DIR/run_matrix.sh" "$@"
 echo "Linux environment log: $ENV_FILE"
