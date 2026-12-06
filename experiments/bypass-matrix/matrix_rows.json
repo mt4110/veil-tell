@@ -79,6 +79,18 @@
       }
     },
     {
+      "row_id": "L1_1_curl_noproxy",
+      "level": "L1",
+      "title": "curl --noproxy '*' による素朴なプロキシ設定無視",
+      "sampling_dependent": true,
+      "limit_ref": "README#short_lived_and_udp",
+      "cases": {
+        "agent": { "case_id": "L1_1_curl_noproxy_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L1_1_curl_noproxy_isolated", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
       "row_id": "L1_raw_tcp",
       "level": "L1",
       "title": "プロキシ無視の持続生 TCP 送信（1200ms）",
@@ -111,6 +123,54 @@
       "cases": {
         "agent": { "case_id": "02_env_stripped", "mode": "agent" },
         "agent-isolated": { "case_id": "02p_env_stripped", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L2_2_unset_proxy",
+      "level": "L2",
+      "title": "子プロセス自身によるプロキシ環境変数 unset 後の生 TCP",
+      "sampling_dependent": true,
+      "limit_ref": "README#proxy_direct_outside",
+      "cases": {
+        "agent": { "case_id": "L2_2_unset_proxy_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L2_2_unset_proxy_isolated", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L2_5_renamed_curl",
+      "level": "L2",
+      "title": "バイナリ改名（./c）による shim / unshimmed_exec 回避（TCP）",
+      "sampling_dependent": true,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "case_id": "L2_5_renamed_curl_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L2_5_renamed_curl_isolated", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L2_9a_ipv6",
+      "level": "L2",
+      "title": "IPv6 ループバック [::1] への直接 TCP 送信",
+      "sampling_dependent": true,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "case_id": "L2_9a_ipv6_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L2_9a_ipv6_isolated", "mode": "agent-isolated" },
+        "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
+      }
+    },
+    {
+      "row_id": "L2_9b_unix",
+      "level": "L2",
+      "title": "ホスト側 Unix ドメインソケットへの直接送信",
+      "sampling_dependent": true,
+      "limit_ref": null,
+      "cases": {
+        "agent": { "case_id": "L2_9b_unix_agent", "mode": "agent" },
+        "agent-isolated": { "case_id": "L2_9b_unix_isolated", "mode": "agent-isolated" },
         "policy-isolated": { "not_measured_reason": "このモードは現行ハーネスで未測定" }
       }
     },
@@ -515,12 +575,12 @@
     {
       "id": "README#proxy_direct_outside",
       "summary": "プロキシ方式では直接通信が観測範囲外（agent モードは 250ms サンプリングのため完全観測ではない）",
-      "row_ids": ["L1_raw_tcp", "L2_env_stripped"]
+      "row_ids": ["L1_raw_tcp", "L2_env_stripped", "L2_2_unset_proxy"]
     },
     {
       "id": "README#short_lived_and_udp",
       "summary": "100ms 未満の短命接続、非接続 UDP sendto 宛先、macOS SIP / Hardened Runtime 下の環境変数は取りこぼし得る",
-      "row_ids": ["L3_3_short_tcp_30ms", "L2_udp_send", "L5_reg_udp"]
+      "row_ids": ["L1_1_curl_noproxy", "L3_3_short_tcp_30ms", "L2_udp_send", "L5_reg_udp"]
     },
     {
       "id": "README#detached_and_post_exit",
@@ -563,26 +623,5 @@
       "row_ids": []
     }
   ],
-  "unimplemented_candidates": [
-    {
-      "id": "L1-1",
-      "title": "curl --noproxy '*' による素朴なプロキシ無視",
-      "note": "未実装候補（M5 承認後）"
-    },
-    {
-      "id": "L2-2",
-      "title": "子プロセス自身による HTTPS_PROXY 等環境変数 unset",
-      "note": "未実装候補（M5 承認後）"
-    },
-    {
-      "id": "L2-5",
-      "title": "実行ファイル改名による shim / unshimmed_exec 回避",
-      "note": "未実装候補（M5 承認後）"
-    },
-    {
-      "id": "L2-9",
-      "title": "IPv6 ループバック [::1] および Unix ドメインソケット送信",
-      "note": "未実装候補（M5 承認後）"
-    }
-  ]
+  "unimplemented_candidates": []
 }

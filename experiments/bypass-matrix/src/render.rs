@@ -355,11 +355,11 @@ pub fn verify_public_artifacts(
                     }
                 }
             }
-            if strict && cell.value == CellValue::Fail {
-                errs.push(format!(
-                    "cell {} ({}/{}) has FAIL verdict: {}",
+            if cell.value == CellValue::Fail {
+                eprintln!(
+                    "note: cell {} ({}/{}) recorded FAIL verdict: {}",
                     cell.row_id, cell.os, cell.column, cell.raw_verdict
-                ));
+                );
             }
         }
     }

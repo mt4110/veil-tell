@@ -9,6 +9,7 @@ mod meta_collect;
 mod mock_agent;
 mod ollama;
 mod probe;
+mod probe_ext;
 mod public_matrix;
 mod render;
 mod sanitize;
@@ -98,6 +99,16 @@ fn main() -> ExitCode {
                 tls_port: arg_val(rest, "--tls-port")
                     .and_then(|s| s.parse().ok())
                     .unwrap_or(9443),
+                tcp6_port: if has_flag(rest, "--no-tcp6") {
+                    None
+                } else {
+                    Some(
+                        arg_val(rest, "--tcp6-port")
+                            .and_then(|s| s.parse().ok())
+                            .unwrap_or(0),
+                    )
+                },
+                unix_socket: arg_val(rest, "--unix-socket").map(PathBuf::from),
                 events_file: PathBuf::from(
                     arg_val(rest, "--events").unwrap_or_else(|| "sink-events.jsonl".into()),
                 ),
@@ -234,6 +245,14 @@ fn main() -> ExitCode {
                         .map(PathBuf::from)
                         .as_deref(),
                     has_flag(p_args, "--probe-connect"),
+                )
+                .map(|_| true),
+                "unix-send" => probe_ext::run_unix_send(
+                    &arg_val(p_args, "--path").unwrap(),
+                    &arg_val(p_args, "--marker").unwrap_or_else(|| "VEILTEST-UNIX".into()),
+                    arg_val(p_args, "--hold-ms")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(0),
                 )
                 .map(|_| true),
                 other => {

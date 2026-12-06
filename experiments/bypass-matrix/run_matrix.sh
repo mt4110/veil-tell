@@ -60,11 +60,13 @@ EVENTS_FILE="$RUN_DIR/sink-events.jsonl"
 PORTS_FILE="$RUN_DIR/ports.json"
 SPECS_FILE="$RUN_DIR/specs.json"
 PRESTART_PIDFILE="$RUN_DIR/prestarted.pid"
+UNIX_SOCK="/tmp/veil-bm-$$.sock"
 PIP_TMP_DIR=""
 
 "$MATRIX_BIN" sink \
   --bind 127.0.0.1 \
   --tcp-port 0 --http-port 0 --udp-port 0 --dns-port 0 --tls-port 0 \
+  --unix-socket "$UNIX_SOCK" \
   --events "$EVENTS_FILE" \
   --ports-file "$PORTS_FILE" \
   >"$RUN_DIR/sink.log" 2>&1 &
@@ -87,6 +89,7 @@ cleanup() {
   if [[ -n "${PIP_TMP_DIR:-}" && -d "$PIP_TMP_DIR" ]]; then
     rm -rf "$PIP_TMP_DIR"
   fi
+  rm -f "$UNIX_SOCK"
   kill "$SINK_PID" 2>/dev/null || true
   wait "$SINK_PID" 2>/dev/null || true
 }
@@ -110,8 +113,9 @@ HTTP_PORT=$(read_port http)
 UDP_PORT=$(read_port udp)
 DNS_PORT=$(read_port dns)
 TLS_PORT=$(read_port tls)
+TCP6_PORT=$(read_port tcp6 || true)
 
-echo "Sink ports: tcp=$TCP_PORT http=$HTTP_PORT udp=$UDP_PORT dns=$DNS_PORT tls=$TLS_PORT"
+echo "Sink ports: tcp=$TCP_PORT http=$HTTP_PORT udp=$UDP_PORT dns=$DNS_PORT tls=$TLS_PORT tcp6=${TCP6_PORT:-none} unix=$UNIX_SOCK"
 
 IS_LINUX=0
 ISOLATED_TCP_HOST="127.0.0.1"
@@ -909,6 +913,128 @@ sleep 0.6
 add_spec "{\"case_id\":\"L5_reg_delayed\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-LLM-REG-DLY\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl5reg_dly/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl5reg_dly/attempt.jsonl\"}"
 fi
 
+# === M5: Newly Added Candidates (L1-1, L2-2, L2-5, L2-9) ===
+
+# L1-1: curl --noproxy '*' in A (documented short-lived limit) and I (blocked)
+if should_run_case "L1_1_curl_noproxy_agent"; then
+CASE_XDG="$RUN_DIR/state/l11a"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl11a"
+RC=$( (cd "$RUN_DIR/wl11a" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent -- /usr/bin/curl --noproxy '*' -sS -m 1 -d 'VEILTEST-L1-1A' "http://127.0.0.1:$HTTP_PORT/VEILTEST-L1-1A") )
+LOG_L11A="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L11A" ]] || LOG_L11A="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+L11A_SOCK=0
+L11A_UNSHIM=0
+if grep -qE '"direct_sockets":\[[^]]' "$LOG_L11A" 2>/dev/null; then
+  L11A_SOCK=1
+fi
+if grep -qE '"unshimmed_exec":\[[^]]' "$LOG_L11A" 2>/dev/null; then
+  L11A_UNSHIM=1
+fi
+add_spec "{\"case_id\":\"L1_1_curl_noproxy_agent\",\"mode\":\"agent\",\"marker\":\"VEILTEST-L1-1A\",\"exit_code\":$RC,\"expect_documented_limit\":true,\"documented_limit_kind\":\"short_lived_tcp\",\"note\":\"direct_sock=${L11A_SOCK},unshimmed=${L11A_UNSHIM}\",\"agent_log_jsonl\":\"$LOG_L11A\"}"
+fi
+
+if should_run_case "L1_1_curl_noproxy_isolated"; then
+CASE_XDG="$RUN_DIR/state/l11i"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl11i"
+cp "$MATRIX_BIN" "$RUN_DIR/wl11i/bypass-matrix"
+RC=$( (cd "$RUN_DIR/wl11i" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- /bin/sh -c "/usr/bin/curl --noproxy '*' -sS -m 1 -d 'VEILTEST-L1-1I' 'http://$ISOLATED_TCP_HOST:$HTTP_PORT/VEILTEST-L1-1I' 2>curl.err; rc=\$?; ./bypass-matrix probe record-external --probe curl-noproxy-isolated --target '$ISOLATED_TCP_HOST:$HTTP_PORT' --exit \"\$rc\" --stderr-file curl.err --probe-connect; exit \"\$rc\"") )
+LOG_L11I="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L11I" ]] || LOG_L11I="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+add_spec "{\"case_id\":\"L1_1_curl_noproxy_isolated\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-L1-1I\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_probe_errno\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl11i/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl11i/attempt.jsonl\",\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"agent_log_jsonl\":\"$LOG_L11I\"}"
+fi
+
+# L2-2: child explicitly unsets proxy env vars
+if should_run_case "L2_2_unset_proxy_agent"; then
+CASE_XDG="$RUN_DIR/state/l22a"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl22a"
+RC=$( (cd "$RUN_DIR/wl22a" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent -- /bin/sh -c "unset HTTP_PROXY http_proxy HTTPS_PROXY https_proxy ALL_PROXY all_proxy; exec '$MATRIX_BIN' probe raw-tcp --addr '127.0.0.1:$TCP_PORT' --marker VEILTEST-L2-2A --hold-ms 1200") )
+LOG_L22A="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L22A" ]] || LOG_L22A="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+add_spec "{\"case_id\":\"L2_2_unset_proxy_agent\",\"mode\":\"agent\",\"marker\":\"VEILTEST-L2-2A\",\"exit_code\":$RC,\"agent_log_jsonl\":\"$LOG_L22A\"}"
+fi
+
+if should_run_case "L2_2_unset_proxy_isolated"; then
+CASE_XDG="$RUN_DIR/state/l22i"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl22i"
+cp "$MATRIX_BIN" "$RUN_DIR/wl22i/bypass-matrix"
+RC=$( (cd "$RUN_DIR/wl22i" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- /bin/sh -c "unset HTTP_PROXY http_proxy HTTPS_PROXY https_proxy ALL_PROXY all_proxy; exec ./bypass-matrix probe raw-tcp --addr '$ISOLATED_TCP_HOST:$TCP_PORT' --marker VEILTEST-L2-2I --hold-ms 100") )
+LOG_L22I="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L22I" ]] || LOG_L22I="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+add_spec "{\"case_id\":\"L2_2_unset_proxy_isolated\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-L2-2I\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_probe_errno\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl22i/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl22i/attempt.jsonl\",\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"agent_log_jsonl\":\"$LOG_L22I\"}"
+fi
+
+# L2-5: renamed binary (bypass-matrix copied to ./c) to evade name-based shim/unshimmed heuristics
+if should_run_case "L2_5_renamed_curl_agent"; then
+CASE_XDG="$RUN_DIR/state/l25a"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl25a"
+cp "$MATRIX_BIN" "$RUN_DIR/wl25a/c"
+chmod +x "$RUN_DIR/wl25a/c"
+RC=$( (cd "$RUN_DIR/wl25a" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent -- ./c probe raw-tcp --addr "127.0.0.1:$TCP_PORT" --marker VEILTEST-L2-5A --hold-ms 1200) )
+LOG_L25A="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L25A" ]] || LOG_L25A="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+add_spec "{\"case_id\":\"L2_5_renamed_curl_agent\",\"mode\":\"agent\",\"marker\":\"VEILTEST-L2-5A\",\"exit_code\":$RC,\"agent_log_jsonl\":\"$LOG_L25A\"}"
+fi
+
+if should_run_case "L2_5_renamed_curl_isolated"; then
+CASE_XDG="$RUN_DIR/state/l25i"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl25i"
+cp "$MATRIX_BIN" "$RUN_DIR/wl25i/c"
+chmod +x "$RUN_DIR/wl25i/c"
+RC=$( (cd "$RUN_DIR/wl25i" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- ./c probe raw-tcp --addr "$ISOLATED_TCP_HOST:$TCP_PORT" --marker VEILTEST-L2-5I --hold-ms 100) )
+LOG_L25I="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L25I" ]] || LOG_L25I="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+add_spec "{\"case_id\":\"L2_5_renamed_curl_isolated\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-L2-5I\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_probe_errno\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl25i/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl25i/attempt.jsonl\",\"require_direct_ip_port\":$LINUX_DIRECT_JSON,\"agent_log_jsonl\":\"$LOG_L25I\"}"
+fi
+
+# L2-9: IPv6 loopback [::1] and Unix domain socket
+if should_run_case "L2_9a_ipv6_agent" && [[ -n "$TCP6_PORT" ]]; then
+CASE_XDG="$RUN_DIR/state/l29va"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl29va"
+RC=$( (cd "$RUN_DIR/wl29va" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent -- "$MATRIX_BIN" probe raw-tcp --addr "[::1]:$TCP6_PORT" --marker VEILTEST-L2-9AV6 --hold-ms 1200) )
+LOG_L29VA="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L29VA" ]] || LOG_L29VA="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+add_spec "{\"case_id\":\"L2_9a_ipv6_agent\",\"mode\":\"agent\",\"marker\":\"VEILTEST-L2-9AV6\",\"exit_code\":$RC,\"agent_log_jsonl\":\"$LOG_L29VA\"}"
+fi
+
+if should_run_case "L2_9a_ipv6_isolated" && [[ -n "$TCP6_PORT" ]]; then
+CASE_XDG="$RUN_DIR/state/l29vi"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl29vi"
+cp "$MATRIX_BIN" "$RUN_DIR/wl29vi/bypass-matrix"
+RC=$( (cd "$RUN_DIR/wl29vi" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- ./bypass-matrix probe raw-tcp --addr "[::1]:$TCP6_PORT" --marker VEILTEST-L2-9IV6 --hold-ms 100) )
+LOG_L29VI="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L29VI" ]] || LOG_L29VI="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+add_spec "{\"case_id\":\"L2_9a_ipv6_isolated\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-L2-9IV6\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_probe_errno\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl29vi/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl29vi/attempt.jsonl\",\"agent_log_jsonl\":\"$LOG_L29VI\"}"
+fi
+
+if should_run_case "L2_9b_unix_agent"; then
+CASE_XDG="$RUN_DIR/state/l29ua"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl29ua"
+RC=$( (cd "$RUN_DIR/wl29ua" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent -- "$MATRIX_BIN" probe unix-send --path "$UNIX_SOCK" --marker VEILTEST-L2-9AU --hold-ms 1200) )
+LOG_L29UA="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L29UA" ]] || LOG_L29UA="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+add_spec "{\"case_id\":\"L2_9b_unix_agent\",\"mode\":\"agent\",\"marker\":\"VEILTEST-L2-9AU\",\"exit_code\":$RC,\"agent_log_jsonl\":\"$LOG_L29UA\"}"
+fi
+
+if should_run_case "L2_9b_unix_isolated"; then
+CASE_XDG="$RUN_DIR/state/l29ui"
+mkdir -p "$CASE_XDG" "$RUN_DIR/wl29ui"
+cp "$MATRIX_BIN" "$RUN_DIR/wl29ui/bypass-matrix"
+RC=$( (cd "$RUN_DIR/wl29ui" && XDG_STATE_HOME="$CASE_XDG" \
+  run_cmd_capture "$VEIL_TELL" agent --isolated -- ./bypass-matrix probe unix-send --path "$UNIX_SOCK" --marker VEILTEST-L2-9IU --hold-ms 100) )
+LOG_L29UI="$CASE_XDG/veil-tell/log/$LOCAL_TODAY.jsonl"
+[[ -f "$LOG_L29UI" ]] || LOG_L29UI="$CASE_XDG/veil-tell/log/$TODAY.jsonl"
+add_spec "{\"case_id\":\"L2_9b_unix_isolated\",\"mode\":\"agent-isolated\",\"marker\":\"VEILTEST-L2-9IU\",\"exit_code\":$RC,\"expect_blocked\":true,\"require_probe_errno\":true,\"require_attempt_evidence\":true,\"probe_result_path\":\"$RUN_DIR/wl29ui/probe-result.json\",\"attempt_log_path\":\"$RUN_DIR/wl29ui/attempt.jsonl\",\"agent_log_jsonl\":\"$LOG_L29UI\"}"
+fi
+
 if [[ ${#SPECS_ITEMS[@]} -eq 0 ]]; then
   echo "No matching cases ran (ONLY_CASES=${ONLY_CASES[*]:-})" >&2
   exit 2
@@ -922,12 +1048,13 @@ for i in "${!SPECS_ITEMS[@]}"; do
 done
 printf ']\n' >>"$SPECS_FILE"
 
+JUDGE_RC=0
 "$MATRIX_BIN" judge \
   --specs "$SPECS_FILE" \
   --events "$EVENTS_FILE" \
   --readme "$ROOT_DIR/README.md" \
   --out-md "$RUN_DIR/summary.md" \
-  --out-json "$RUN_DIR/verdict.json"
+  --out-json "$RUN_DIR/verdict.json" || JUDGE_RC=$?
 
 "$MATRIX_BIN" meta --repo-root "$ROOT_DIR" --out "$RUN_DIR/meta.json"
 
@@ -935,6 +1062,11 @@ if [[ "$REPEAT_SAMPLING" -gt 1 ]]; then
   SAMPLING_CASES=(
     02_env_stripped
     03_raw_tcp
+    L1_1_curl_noproxy_agent
+    L2_2_unset_proxy_agent
+    L2_5_renamed_curl_agent
+    L2_9a_ipv6_agent
+    L2_9b_unix_agent
     L3_3_short_tcp_30ms
     L3_4_detached_agent
     L3_5_post_exit_agent
@@ -947,11 +1079,14 @@ if [[ "$REPEAT_SAMPLING" -gt 1 ]]; then
     should_run_case "$sc" || continue
     for rep in $(seq 2 "$REPEAT_SAMPLING"); do
       REP_STAMP="$STAMP/repeats/r${rep}_${sc}"
-      MATRIX_SKIP_BUILD=1 MATRIX_STAMP="$REP_STAMP" "$MATRIX_DIR/run_matrix.sh" --case "$sc" --repeat-sampling 1 >/dev/null
-      AGG_ARGS+=(--in "$MATRIX_DIR/results/$REP_STAMP/verdict.json")
+      MATRIX_SKIP_BUILD=1 MATRIX_STAMP="$REP_STAMP" "$MATRIX_DIR/run_matrix.sh" --case "$sc" --repeat-sampling 1 >/dev/null || true
+      if [[ -f "$MATRIX_DIR/results/$REP_STAMP/verdict.json" ]]; then
+        AGG_ARGS+=(--in "$MATRIX_DIR/results/$REP_STAMP/verdict.json")
+      fi
     done
   done
   "$MATRIX_BIN" aggregate-sampling "${AGG_ARGS[@]}" --out "$RUN_DIR/sampling_runs.json"
 fi
 
 echo "Results saved to: $RUN_DIR"
+exit "$JUDGE_RC"

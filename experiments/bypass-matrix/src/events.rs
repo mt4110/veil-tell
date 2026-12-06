@@ -33,6 +33,10 @@ pub struct PortBindings {
     pub udp: u16,
     pub dns: u16,
     pub tls: u16,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub tcp6: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub unix: Option<String>,
 }
 
 /// Extracts all `VEILTEST-[A-Za-z0-9_-]+` tokens from arbitrary byte payloads.

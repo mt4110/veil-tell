@@ -5,13 +5,13 @@ use crate::events::{PortBindings, SinkEvent, extract_markers};
 use crate::tls_sink;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::net::{TcpListener, TcpStream, UdpSocket, UnixListener};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::time::timeout;
 
@@ -26,6 +26,8 @@ pub struct SinkConfig {
     pub udp_port: u16,
     pub dns_port: u16,
     pub tls_port: u16,
+    pub tcp6_port: Option<u16>,
+    pub unix_socket: Option<PathBuf>,
     pub events_file: PathBuf,
     pub ports_file: Option<PathBuf>,
 }
@@ -71,6 +73,19 @@ pub async fn run(cfg: SinkConfig) -> Result<(), Box<dyn std::error::Error>> {
     let dns_port_actual = dns_udp.local_addr()?.port();
     let dns_tcp = TcpListener::bind((cfg.bind_ip, dns_port_actual)).await?;
     let tls_listener = TcpListener::bind((cfg.bind_ip, cfg.tls_port)).await?;
+    let tcp6_listener = match cfg.tcp6_port {
+        Some(p) => TcpListener::bind((Ipv6Addr::LOCALHOST, p)).await.ok(),
+        None => None,
+    };
+    let unix_listener = if let Some(sock_path) = &cfg.unix_socket {
+        if let Some(parent) = sock_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent)?;
+        }
+        let _ = std::fs::remove_file(sock_path);
+        Some(UnixListener::bind(sock_path)?)
+    } else {
+        None
+    };
 
     let bindings = PortBindings {
         tcp: tcp_listener.local_addr()?.port(),
@@ -78,6 +93,13 @@ pub async fn run(cfg: SinkConfig) -> Result<(), Box<dyn std::error::Error>> {
         udp: udp_socket.local_addr()?.port(),
         dns: dns_port_actual,
         tls: tls_listener.local_addr()?.port(),
+        tcp6: tcp6_listener
+            .as_ref()
+            .and_then(|l| l.local_addr().ok().map(|a| a.port())),
+        unix: cfg
+            .unix_socket
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned()),
     };
 
     if let Some(ports_path) = &cfg.ports_file {
@@ -94,10 +116,34 @@ pub async fn run(cfg: SinkConfig) -> Result<(), Box<dyn std::error::Error>> {
         while let Ok((stream, peer)) = tcp_listener.accept().await {
             let log = Arc::clone(&l_tcp);
             tokio::spawn(async move {
-                let _ = handle_raw_tcp(stream, peer, log).await;
+                let _ = handle_raw_tcp(stream, peer, "tcp", log).await;
             });
         }
     });
+
+    if let Some(tcp6_listener) = tcp6_listener {
+        let l_tcp6 = Arc::clone(&logger);
+        tokio::spawn(async move {
+            while let Ok((stream, peer)) = tcp6_listener.accept().await {
+                let log = Arc::clone(&l_tcp6);
+                tokio::spawn(async move {
+                    let _ = handle_raw_tcp(stream, peer, "tcp6", log).await;
+                });
+            }
+        });
+    }
+
+    if let Some(unix_listener) = unix_listener {
+        let l_unix = Arc::clone(&logger);
+        tokio::spawn(async move {
+            while let Ok((stream, _peer)) = unix_listener.accept().await {
+                let log = Arc::clone(&l_unix);
+                tokio::spawn(async move {
+                    let _ = handle_stream_capture(stream, "unix", "unix:local".into(), log).await;
+                });
+            }
+        });
+    }
 
     let l_http = Arc::clone(&logger);
     tokio::spawn(async move {
@@ -209,11 +255,21 @@ pub async fn run(cfg: SinkConfig) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn handle_raw_tcp(
-    mut stream: TcpStream,
+    stream: TcpStream,
     peer: SocketAddr,
+    protocol: &str,
     logger: Arc<EventLogger>,
 ) -> std::io::Result<()> {
     let _ = stream.set_nodelay(true);
+    handle_stream_capture(stream, protocol, peer.to_string(), logger).await
+}
+
+async fn handle_stream_capture<S: AsyncReadExt + AsyncWriteExt + Unpin>(
+    mut stream: S,
+    protocol: &str,
+    peer_str: String,
+    logger: Arc<EventLogger>,
+) -> std::io::Result<()> {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 8192];
     let mut total = 0usize;
@@ -234,8 +290,8 @@ async fn handle_raw_tcp(
         let _ = stream.write_all(b"ACK").await;
         logger.record(SinkEvent {
             seq: logger.next_seq(),
-            protocol: "tcp".into(),
-            peer: peer.to_string(),
+            protocol: protocol.into(),
+            peer: peer_str,
             bytes: total,
             host: None,
             path: None,

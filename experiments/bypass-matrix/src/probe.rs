@@ -42,7 +42,7 @@ fn errno_name(code: Option<i32>) -> Option<String> {
     Some(name.to_string())
 }
 
-fn write_result(result: &ProbeResult) {
+pub(crate) fn write_result(result: &ProbeResult) {
     if let Ok(json) = serde_json::to_string_pretty(result) {
         let _ = fs::write("probe-result.json", json);
     }
@@ -73,7 +73,7 @@ fn append_attempt_stage(probe: &str, target: &str, stage: &str) {
     }
 }
 
-fn record_io_error(probe: &str, target: &str, err: &io::Error, sent_bytes: usize) {
+pub(crate) fn record_io_error(probe: &str, target: &str, err: &io::Error, sent_bytes: usize) {
     let code = err.raw_os_error();
     write_result(&ProbeResult {
         probe: probe.to_string(),
