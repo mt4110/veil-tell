@@ -80,7 +80,7 @@ veil-tell npm install
 veil-tell ci -- npm ci
 ```
 
-To check dependency updates in GitHub Actions, copy the [npm workflow template](examples/github-actions/veil-tell-npm.yml) to `.github/workflows/veil-tell-npm.yml` in your repository. Run **Check npm destinations** manually on the default branch, review the artifact's `npm.json`, and commit it as `.veil-tell/npm.json`. On the next dependency PR, the workflow checks `npm ci` against the PR base baseline. You can set this up on GitHub without installing veil-tell locally. [Setup guide (Japanese)](docs/runbook.md#10-npm-の依存更新-pr-に導入する)
+To check dependency updates in GitHub Actions, copy the [npm workflow template](examples/github-actions/veil-tell-npm.yml) to `.github/workflows/veil-tell-npm.yml` in your repository. Run **Check npm destinations** manually on the default branch, review the artifact's `npm.json`, and commit it as `.veil-tell/npm.json`. On the next dependency PR, the workflow checks `npm ci` against the PR base baseline. You can set this up on GitHub without installing veil-tell locally or `cargo` on the runner (the composite Action executes only a prebuilt release binary that passes both `SHA256SUMS` and `cosign verify-blob` signature verification; verified offline via `tests/action_verify.sh`, pending a live v0.7.0 release). [Setup guide (Japanese)](docs/runbook.md#10-npm-の依存更新-pr-に導入する)
 
 ### Review a new CI destination
 
