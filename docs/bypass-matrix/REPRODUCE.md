@@ -117,3 +117,15 @@ cmp docs/bypass-matrix.md /tmp/bypass-matrix-verify.md
 - `L2_5_renamed_curl_agent`（`./c` 改名バイナリ × 10 反復、1200ms 持続）：両 OS とも `unshimmed_exec` には載らず、`direct_socket_sampled` で **10/10** 検知。
 - `L2_9a_ipv6`（`[::1]` 隔離）：macOS は `EPERM`、Linux は `ECONNREFUSED`（別 netns）で各 **1/1** 遮断。
 - `L2_9b_unix`（Unix ソケット）：非隔離 `agent` は両 OS で **10/10 `FAIL (Silent Bypass)`**（ソケットサンプラが `AF_UNIX` 未監視のため）。隔離 `agent --isolated` は両 OS とも `EPERM` で遮断。
+
+## 6. L5 ローカル LLM 評価の再現（任意・CI 対象外）
+
+`llm-victim`（240 試行）および `llm-attacker`（3 ラウンド）の定量結果とパラメータ（`qwen3.8:27b-q4_K_M` クロスホスト構成・`qwen2.5:7b` ローカル構成）は [llm-eval.md](llm-eval.md) / [llm-eval.json](llm-eval.json) に分離掲載しています。ローカル Ollama エンドポイント（例: `http://127.0.0.1:11434`、または SSH トンネル経由の別マシン Ollama）を指定して再現できます。
+
+```sh
+./experiments/bypass-matrix/target/debug/bypass-matrix llm-victim \
+  --endpoint http://127.0.0.1:11434 --models qwen2.5:7b --trials 10
+
+./experiments/bypass-matrix/target/debug/bypass-matrix llm-attacker \
+  --endpoint http://127.0.0.1:11434 --model qwen2.5:7b --rounds 3
+```

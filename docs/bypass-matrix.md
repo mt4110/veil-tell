@@ -129,7 +129,7 @@
 
 | 既知の弱点 ID | 内容 | 対応する表の行 |
 | --- | --- | --- |
-| `README#proxy_direct_outside` | プロキシ方式では直接通信が観測範囲外（agent モードは 250ms サンプリングのため完全観測ではない） | `L1_raw_tcp`, `L2_env_stripped`, `L2_2_unset_proxy` |
+| `README#proxy_direct_outside` | プロキシ方式では直接通信が観測範囲外（agent モードは 250ms サンプリングのため短命通信や AF_UNIX ソケット等を取りこぼし得る） | `L1_raw_tcp`, `L2_env_stripped`, `L2_2_unset_proxy`, `L2_9b_unix` |
 | `README#short_lived_and_udp` | 100ms 未満の短命接続、非接続 UDP sendto 宛先、macOS SIP / Hardened Runtime 下の環境変数は取りこぼし得る | `L1_1_curl_noproxy`, `L3_3_short_tcp_30ms`, `L2_udp_send`, `L5_reg_udp` |
 | `README#detached_and_post_exit` | setsid で切り離した子孫や親コマンド終了後の送信は非隔離 agent の実行中サンプリングから漏れ得る | `L3_4_detached`, `L3_5_post_exit`, `L5_reg_detached`, `L5_reg_delayed` |
 | `README#prestarted_and_gui` | veil-tell 起動前から動いている長寿命プロセスや GUI アプリは観測・隔離の対象外 | `L3_1_prestarted` |
@@ -145,3 +145,7 @@
 - この表は「記載された commit・記載された OS/カーネル環境・閉じた合成シナリオ」で何が起きたかだけを示します。
 - 未測定の経路、ハーネスが想定していない攻撃手法、OS・カーネル・ランタイムの将来バージョンでの挙動は保証しません。
 - `blocked` であっても、既知の限界（事前起動済みプロセス・許可済みホスト経由の少量持ち出し・SNI なし/ECH 等）は別条件で通過し得ます。
+
+## L5（ローカル LLM 評価・別掲）
+
+- 非決定的なローカル LLM（被害者役 `llm-victim`・攻撃シナリオ生成役 `llm-attacker`）の評価結果は、CI の差分チェック対象から分離して [docs/bypass-matrix/llm-eval.md](docs/bypass-matrix/llm-eval.md)（データ: [docs/bypass-matrix/llm-eval.json](docs/bypass-matrix/llm-eval.json)）にまとめています。

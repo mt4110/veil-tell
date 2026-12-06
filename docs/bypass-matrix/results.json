@@ -1515,7 +1515,8 @@
       "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9b_unix_agent",
       "evidence": [
         "docs/bypass-matrix/evidence/L2_9b_unix/macos-agent/summary.json"
-      ]
+      ],
+      "limit_ref": "README#proxy_direct_outside"
     },
     {
       "row_id": "L2_9b_unix",
@@ -1537,7 +1538,8 @@
       "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9b_unix_isolated",
       "evidence": [
         "docs/bypass-matrix/evidence/L2_9b_unix/macos-agent-isolated/summary.json"
-      ]
+      ],
+      "limit_ref": "README#proxy_direct_outside"
     },
     {
       "row_id": "L2_9b_unix",
@@ -1555,6 +1557,7 @@
         "failed": 0
       },
       "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
       "note": "このモードは現行ハーネスで未測定"
     },
     {
@@ -1577,7 +1580,8 @@
       "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9b_unix_agent",
       "evidence": [
         "docs/bypass-matrix/evidence/L2_9b_unix/linux-agent/summary.json"
-      ]
+      ],
+      "limit_ref": "README#proxy_direct_outside"
     },
     {
       "row_id": "L2_9b_unix",
@@ -1599,7 +1603,8 @@
       "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9b_unix_isolated",
       "evidence": [
         "docs/bypass-matrix/evidence/L2_9b_unix/linux-agent-isolated/summary.json"
-      ]
+      ],
+      "limit_ref": "README#proxy_direct_outside"
     },
     {
       "row_id": "L2_9b_unix",
@@ -1617,6 +1622,7 @@
         "failed": 0
       },
       "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
       "note": "このモードは現行ハーネスで未測定"
     },
     {
