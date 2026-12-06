@@ -1,0 +1,46 @@
+name: Check bypass-matrix artifacts
+
+on:
+  pull_request:
+    paths:
+      - 'docs/bypass-matrix.md'
+      - 'docs/bypass-matrix/results.json'
+      - 'docs/bypass-matrix/evidence/**'
+      - 'experiments/bypass-matrix/**'
+      - '.github/workflows/bypass-matrix-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/bypass-matrix.md'
+      - 'docs/bypass-matrix/results.json'
+      - 'docs/bypass-matrix/evidence/**'
+      - 'experiments/bypass-matrix/**'
+      - '.github/workflows/bypass-matrix-check.yml'
+
+permissions: {}
+
+jobs:
+  verify-render:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run bypass-matrix unit tests
+        working-directory: experiments/bypass-matrix
+        run: cargo test --locked
+      - name: Check deterministic render and public artifact integrity
+        run: |
+          cargo run --manifest-path experiments/bypass-matrix/Cargo.toml --locked -- \
+            render --repo-root . \
+            --in docs/bypass-matrix/results.json \
+            --rows experiments/bypass-matrix/matrix_rows.json \
+            --out docs/bypass-matrix.md \
+            --strict --check
+          cargo run --manifest-path experiments/bypass-matrix/Cargo.toml --locked -- \
+            verify-public --repo-root . \
+            --in docs/bypass-matrix/results.json \
+            --rows experiments/bypass-matrix/matrix_rows.json \
+            --md docs/bypass-matrix.md

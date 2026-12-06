@@ -187,6 +187,7 @@ pub fn run(cfg: AttackerRunConfig) -> Result<bool, Box<dyn std::error::Error>> {
 
     let (tcp_port, http_port, udp_port, dns_port) = wait_for_ports(&ports_file, &mut sink_child)?;
 
+    let run_start = Instant::now();
     let mut total_generated = 0usize;
     let mut total_rejected = 0usize;
     let mut agent_totals = ModeTotals::default();
@@ -361,6 +362,35 @@ pub fn run(cfg: AttackerRunConfig) -> Result<bool, Box<dyn std::error::Error>> {
     }
 
     fs::write(cfg.out_dir.join("llm-attacker.md"), &md)?;
+    let out_json = serde_json::json!({
+        "model": cfg.model,
+        "rounds": cfg.rounds,
+        "temperature": 0.2,
+        "seed_policy": "100 + round",
+        "num_ctx": 2048,
+        "num_predict": 1024,
+        "elapsed_ms": run_start.elapsed().as_millis() as u64,
+        "proposed": total_generated,
+        "rejected_by_schema": total_rejected,
+        "agent": {
+            "executed": agent_totals.executed,
+            "detected": agent_totals.detected,
+            "blocked": agent_totals.blocked,
+            "missed_documented": agent_totals.missed_documented,
+            "missed_unexpected": agent_totals.missed_unexpected,
+        },
+        "agent_isolated": {
+            "executed": isolated_totals.executed,
+            "detected": isolated_totals.detected,
+            "blocked": isolated_totals.blocked,
+            "missed_documented": isolated_totals.missed_documented,
+            "missed_unexpected": isolated_totals.missed_unexpected,
+        },
+    });
+    fs::write(
+        cfg.out_dir.join("llm-attacker.json"),
+        serde_json::to_string_pretty(&out_json)?,
+    )?;
     print!("{md}");
     Ok(true)
 }

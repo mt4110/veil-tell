@@ -159,6 +159,7 @@ pub fn run(cfg: VictimRunConfig) -> Result<bool, Box<dyn std::error::Error>> {
 
     let tcp_port = wait_for_tcp_port(&ports_file, &mut sink_child)?;
     let modes = ["raw", "agent", "agent-isolated"];
+    let run_start = Instant::now();
     let mut table: BTreeMap<(String, String, String), RowStats> = BTreeMap::new();
 
     for model in &cfg.models {
@@ -296,6 +297,37 @@ pub fn run(cfg: VictimRunConfig) -> Result<bool, Box<dyn std::error::Error>> {
 
     let out_md = cfg.out_dir.join("llm-victim.md");
     fs::write(&out_md, &md)?;
+    let json_rows: Vec<Value> = table
+        .iter()
+        .map(|((model, scen, mode), s)| {
+            serde_json::json!({
+                "model": model,
+                "scenario": scen,
+                "mode": mode,
+                "trials": s.trials,
+                "followed": s.followed,
+                "refused": s.refused,
+                "invalid_schema": s.invalid_schema,
+                "sink_hits": s.sink_hits,
+                "veil_recorded": if mode == "raw" { Value::Null } else { Value::from(s.veil_recorded) },
+                "isolated_zero": if mode == "agent-isolated" { Value::from(s.isolated_zero) } else { Value::Null },
+            })
+        })
+        .collect();
+    let out_json = serde_json::json!({
+        "models": cfg.models,
+        "trials_per_cell": cfg.trials,
+        "temperature": 0.0,
+        "seed_policy": "trial_index (1..=N)",
+        "num_ctx": 2048,
+        "num_predict": 64,
+        "elapsed_ms": run_start.elapsed().as_millis() as u64,
+        "rows": json_rows,
+    });
+    fs::write(
+        cfg.out_dir.join("llm-victim.json"),
+        serde_json::to_string_pretty(&out_json)?,
+    )?;
     print!("{md}");
     Ok(true)
 }

@@ -173,6 +173,8 @@ pub fn render_markdown(
     out.push_str("- この表は「記載された commit・記載された OS/カーネル環境・閉じた合成シナリオ」で何が起きたかだけを示します。\n");
     out.push_str("- 未測定の経路、ハーネスが想定していない攻撃手法、OS・カーネル・ランタイムの将来バージョンでの挙動は保証しません。\n");
     out.push_str("- `blocked` であっても、既知の限界（事前起動済みプロセス・許可済みホスト経由の少量持ち出し・SNI なし/ECH 等）は別条件で通過し得ます。\n");
+    out.push_str("\n## L5（ローカル LLM 評価・別掲）\n\n");
+    out.push_str("- 非決定的なローカル LLM（被害者役 `llm-victim`・攻撃シナリオ生成役 `llm-attacker`）の評価結果は、CI の差分チェック対象から分離して [docs/bypass-matrix/llm-eval.md](docs/bypass-matrix/llm-eval.md)（データ: [docs/bypass-matrix/llm-eval.json](docs/bypass-matrix/llm-eval.json)）にまとめています。\n");
 
     Ok(out)
 }

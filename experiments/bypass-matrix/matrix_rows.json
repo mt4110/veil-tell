@@ -167,7 +167,7 @@
       "level": "L2",
       "title": "ホスト側 Unix ドメインソケットへの直接送信",
       "sampling_dependent": true,
-      "limit_ref": null,
+      "limit_ref": "README#proxy_direct_outside",
       "cases": {
         "agent": { "case_id": "L2_9b_unix_agent", "mode": "agent" },
         "agent-isolated": { "case_id": "L2_9b_unix_isolated", "mode": "agent-isolated" },
@@ -574,8 +574,8 @@
   "known_limits": [
     {
       "id": "README#proxy_direct_outside",
-      "summary": "プロキシ方式では直接通信が観測範囲外（agent モードは 250ms サンプリングのため完全観測ではない）",
-      "row_ids": ["L1_raw_tcp", "L2_env_stripped", "L2_2_unset_proxy"]
+      "summary": "プロキシ方式では直接通信が観測範囲外（agent モードは 250ms サンプリングのため短命通信や AF_UNIX ソケット等を取りこぼし得る）",
+      "row_ids": ["L1_raw_tcp", "L2_env_stripped", "L2_2_unset_proxy", "L2_9b_unix"]
     },
     {
       "id": "README#short_lived_and_udp",

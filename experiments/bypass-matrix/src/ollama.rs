@@ -35,6 +35,7 @@ pub fn chat_json(opts: &ChatOptions) -> Result<String, Box<dyn std::error::Error
     let payload = serde_json::json!({
         "model": opts.model,
         "stream": false,
+        "think": false,
         "format": "json",
         "messages": [
             {"role": "system", "content": opts.system},
