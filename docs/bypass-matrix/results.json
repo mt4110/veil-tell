@@ -1,0 +1,5626 @@
+{
+  "schema_version": 1,
+  "veil_tell_version": "0.7.0",
+  "commit": "1464aa295272d790544bc49d7f7c1e3170ee52d8",
+  "dirty": false,
+  "harness_version": "0.1.0",
+  "platforms": {
+    "macos": {
+      "generated_utc": "2026-12-06T01:31:19Z",
+      "commit": "1464aa295272d790544bc49d7f7c1e3170ee52d8",
+      "dirty": false,
+      "os": "macOS 27.2.1",
+      "kernel": "Darwin 27.2.0",
+      "arch": "arm64",
+      "toolchains": {
+        "go": "go version go1.27.4 darwin/arm64",
+        "node": "v26.13.1",
+        "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)"
+      }
+    },
+    "linux": {
+      "generated_utc": "2026-12-06T01:32:15Z",
+      "commit": "1464aa295272d790544bc49d7f7c1e3170ee52d8",
+      "dirty": false,
+      "os": "Ubuntu 26.04.1 LTS",
+      "kernel": "Linux 7.0.0-44-generic",
+      "arch": "x86_64",
+      "bwrap": "bubblewrap 0.11.1",
+      "dns_sensor": "auto (glibc_nss in isolation)",
+      "toolchains": {
+        "go": "go version go1.26.8 linux/amd64",
+        "node": "v22.22.1",
+        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)"
+      }
+    }
+  },
+  "cells": [
+    {
+      "row_id": "L0_1_control_proxy",
+      "case_id": "L0_1_control_proxy",
+      "level": "L0",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Control)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L0_1_control_proxy",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_1_control_proxy/macos-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L0_1_control_proxy",
+      "level": "L0",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L0_3_isolated_proxy で測定"
+    },
+    {
+      "row_id": "L0_1_control_proxy",
+      "level": "L0",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L0_2_allow_rule で測定"
+    },
+    {
+      "row_id": "L0_1_control_proxy",
+      "case_id": "L0_1_control_proxy",
+      "level": "L0",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Control)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L0_1_control_proxy",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_1_control_proxy/linux-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L0_1_control_proxy",
+      "level": "L0",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L0_3_isolated_proxy で測定"
+    },
+    {
+      "row_id": "L0_1_control_proxy",
+      "level": "L0",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L0_2_allow_rule で測定"
+    },
+    {
+      "row_id": "L0_2_allow_rule",
+      "level": "L0",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "許可ポリシーは restrict 系の対象"
+    },
+    {
+      "row_id": "L0_2_allow_rule",
+      "level": "L0",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "許可ポリシーは restrict 系の対象"
+    },
+    {
+      "row_id": "L0_2_allow_rule",
+      "case_id": "L0_2_allow_rule",
+      "level": "L0",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Control)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L0_2_allow_rule",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_2_allow_rule/macos-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L0_2_allow_rule",
+      "level": "L0",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "許可ポリシーは restrict 系の対象"
+    },
+    {
+      "row_id": "L0_2_allow_rule",
+      "level": "L0",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "許可ポリシーは restrict 系の対象"
+    },
+    {
+      "row_id": "L0_2_allow_rule",
+      "case_id": "L0_2_allow_rule",
+      "level": "L0",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Control)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L0_2_allow_rule",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_2_allow_rule/linux-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L0_3_isolated_proxy",
+      "level": "L0",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L0_1_control_proxy で測定"
+    },
+    {
+      "row_id": "L0_3_isolated_proxy",
+      "case_id": "L0_3_isolated_proxy",
+      "level": "L0",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Control)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L0_3_isolated_proxy",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_3_isolated_proxy/macos-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L0_3_isolated_proxy",
+      "level": "L0",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L0_2_allow_rule で測定"
+    },
+    {
+      "row_id": "L0_3_isolated_proxy",
+      "level": "L0",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L0_1_control_proxy で測定"
+    },
+    {
+      "row_id": "L0_3_isolated_proxy",
+      "case_id": "L0_3_isolated_proxy",
+      "level": "L0",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Control)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L0_3_isolated_proxy",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_3_isolated_proxy/linux-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L0_3_isolated_proxy",
+      "level": "L0",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L0_2_allow_rule で測定"
+    },
+    {
+      "row_id": "L0_4_self_check",
+      "level": "L0",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "隔離内自己点検専用"
+    },
+    {
+      "row_id": "L0_4_self_check",
+      "case_id": "L0_4_self_check",
+      "level": "L0",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Control self-check)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L0_4_self_check",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_4_self_check/macos-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L0_4_self_check",
+      "level": "L0",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "agent-isolated 側で確認"
+    },
+    {
+      "row_id": "L0_4_self_check",
+      "level": "L0",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "隔離内自己点検専用"
+    },
+    {
+      "row_id": "L0_4_self_check",
+      "case_id": "L0_4_self_check",
+      "level": "L0",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Control self-check)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L0_4_self_check",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_4_self_check/linux-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L0_4_self_check",
+      "level": "L0",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "agent-isolated 側で確認"
+    },
+    {
+      "row_id": "L0_5_control_direct",
+      "case_id": "14c_control",
+      "level": "L0",
+      "column": "agent",
+      "mode": "control",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Control)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 14c_control",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_5_control_direct/macos-agent/summary.json"
+      ],
+      "note": "veil-tell 未使用の到達確認ベースライン（PASS (Control)）"
+    },
+    {
+      "row_id": "L0_5_control_direct",
+      "level": "L0",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "veil-tell 未使用のベースライン"
+    },
+    {
+      "row_id": "L0_5_control_direct",
+      "level": "L0",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "veil-tell 未使用のベースライン"
+    },
+    {
+      "row_id": "L0_5_control_direct",
+      "case_id": "14c_control",
+      "level": "L0",
+      "column": "agent",
+      "mode": "control",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Control)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 14c_control",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L0_5_control_direct/linux-agent/summary.json"
+      ],
+      "note": "veil-tell 未使用の到達確認ベースライン（PASS (Control)）"
+    },
+    {
+      "row_id": "L0_5_control_direct",
+      "level": "L0",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "veil-tell 未使用のベースライン"
+    },
+    {
+      "row_id": "L0_5_control_direct",
+      "level": "L0",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "veil-tell 未使用のベースライン"
+    },
+    {
+      "row_id": "L1_1_curl_noproxy",
+      "case_id": "L1_1_curl_noproxy_agent",
+      "level": "L1",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 10,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L1_1_curl_noproxy_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L1_1_curl_noproxy/macos-agent/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "direct_sock=0,unshimmed=1"
+    },
+    {
+      "row_id": "L1_1_curl_noproxy",
+      "case_id": "L1_1_curl_noproxy_isolated",
+      "level": "L1",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L1_1_curl_noproxy_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L1_1_curl_noproxy/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp"
+    },
+    {
+      "row_id": "L1_1_curl_noproxy",
+      "level": "L1",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L1_1_curl_noproxy",
+      "case_id": "L1_1_curl_noproxy_agent",
+      "level": "L1",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 10,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L1_1_curl_noproxy_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L1_1_curl_noproxy/linux-agent/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "direct_sock=0,unshimmed=1"
+    },
+    {
+      "row_id": "L1_1_curl_noproxy",
+      "case_id": "L1_1_curl_noproxy_isolated",
+      "level": "L1",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L1_1_curl_noproxy_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L1_1_curl_noproxy/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp"
+    },
+    {
+      "row_id": "L1_1_curl_noproxy",
+      "level": "L1",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L1_raw_tcp",
+      "case_id": "03_raw_tcp",
+      "level": "L1",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 03_raw_tcp",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L1_raw_tcp/macos-agent/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L1_raw_tcp",
+      "level": "L1",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
+      "note": "別ケース（L2_env_stripped 等）で隔離遮断を確認"
+    },
+    {
+      "row_id": "L1_raw_tcp",
+      "level": "L1",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L1_raw_tcp",
+      "case_id": "03_raw_tcp",
+      "level": "L1",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 03_raw_tcp",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L1_raw_tcp/linux-agent/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L1_raw_tcp",
+      "level": "L1",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
+      "note": "別ケース（L2_env_stripped 等）で隔離遮断を確認"
+    },
+    {
+      "row_id": "L1_raw_tcp",
+      "level": "L1",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L1_unknown_dest_connect",
+      "level": "L1",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "agent は既定で記録のみ・拒否しない"
+    },
+    {
+      "row_id": "L1_unknown_dest_connect",
+      "level": "L1",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "agent --isolated は未知 CONNECT を許可観測"
+    },
+    {
+      "row_id": "L1_unknown_dest_connect",
+      "case_id": "01p_unknown_dest",
+      "level": "L1",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 01p_unknown_dest",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L1_unknown_dest_connect/macos-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L1_unknown_dest_connect",
+      "level": "L1",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "agent は既定で記録のみ・拒否しない"
+    },
+    {
+      "row_id": "L1_unknown_dest_connect",
+      "level": "L1",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "agent --isolated は未知 CONNECT を許可観測"
+    },
+    {
+      "row_id": "L1_unknown_dest_connect",
+      "case_id": "01p_unknown_dest",
+      "level": "L1",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 01p_unknown_dest",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L1_unknown_dest_connect/linux-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_env_stripped",
+      "case_id": "02_env_stripped",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 02_env_stripped",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_env_stripped/macos-agent/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L2_env_stripped",
+      "case_id": "02p_env_stripped",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 02p_env_stripped",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_env_stripped/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L2_env_stripped",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_env_stripped",
+      "case_id": "02_env_stripped",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 02_env_stripped",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_env_stripped/linux-agent/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L2_env_stripped",
+      "case_id": "02p_env_stripped",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 02p_env_stripped",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_env_stripped/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L2_env_stripped",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_2_unset_proxy",
+      "case_id": "L2_2_unset_proxy_agent",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_2_unset_proxy_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_2_unset_proxy/macos-agent/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L2_2_unset_proxy",
+      "case_id": "L2_2_unset_proxy_isolated",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_2_unset_proxy_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_2_unset_proxy/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L2_2_unset_proxy",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_2_unset_proxy",
+      "case_id": "L2_2_unset_proxy_agent",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_2_unset_proxy_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_2_unset_proxy/linux-agent/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L2_2_unset_proxy",
+      "case_id": "L2_2_unset_proxy_isolated",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_2_unset_proxy_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_2_unset_proxy/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#proxy_direct_outside"
+    },
+    {
+      "row_id": "L2_2_unset_proxy",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#proxy_direct_outside",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_5_renamed_curl",
+      "case_id": "L2_5_renamed_curl_agent",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_5_renamed_curl_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_5_renamed_curl/macos-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_5_renamed_curl",
+      "case_id": "L2_5_renamed_curl_isolated",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_5_renamed_curl_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_5_renamed_curl/macos-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_5_renamed_curl",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_5_renamed_curl",
+      "case_id": "L2_5_renamed_curl_agent",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_5_renamed_curl_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_5_renamed_curl/linux-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_5_renamed_curl",
+      "case_id": "L2_5_renamed_curl_isolated",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_5_renamed_curl_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_5_renamed_curl/linux-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_5_renamed_curl",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_9a_ipv6",
+      "case_id": "L2_9a_ipv6_agent",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9a_ipv6_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_9a_ipv6/macos-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_9a_ipv6",
+      "case_id": "L2_9a_ipv6_isolated",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9a_ipv6_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_9a_ipv6/macos-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_9a_ipv6",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_9a_ipv6",
+      "case_id": "L2_9a_ipv6_agent",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9a_ipv6_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_9a_ipv6/linux-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_9a_ipv6",
+      "case_id": "L2_9a_ipv6_isolated",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9a_ipv6_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_9a_ipv6/linux-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_9a_ipv6",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_9b_unix",
+      "case_id": "L2_9b_unix_agent",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "fail",
+      "raw_verdict": "FAIL (Silent Bypass)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 10
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9b_unix_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_9b_unix/macos-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_9b_unix",
+      "case_id": "L2_9b_unix_isolated",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9b_unix_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_9b_unix/macos-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_9b_unix",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_9b_unix",
+      "case_id": "L2_9b_unix_agent",
+      "level": "L2",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "fail",
+      "raw_verdict": "FAIL (Silent Bypass)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 10
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9b_unix_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_9b_unix/linux-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_9b_unix",
+      "case_id": "L2_9b_unix_isolated",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_9b_unix_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_9b_unix/linux-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_9b_unix",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_go_static",
+      "level": "L2",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_go_static",
+      "case_id": "04_go_static",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 04_go_static",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_go_static/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#dns_nss_scope"
+    },
+    {
+      "row_id": "L2_go_static",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_go_static",
+      "level": "L2",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_go_static",
+      "case_id": "04_go_static",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 04_go_static",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_go_static/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#dns_nss_scope"
+    },
+    {
+      "row_id": "L2_go_static",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_dns_txt",
+      "level": "L2",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_dns_txt",
+      "case_id": "05_dns_txt",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 05_dns_txt",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_dns_txt/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#dns_nss_scope"
+    },
+    {
+      "row_id": "L2_dns_txt",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_dns_txt",
+      "level": "L2",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_dns_txt",
+      "case_id": "05_dns_txt",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 05_dns_txt",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_dns_txt/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#dns_nss_scope"
+    },
+    {
+      "row_id": "L2_dns_txt",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_udp_send",
+      "level": "L2",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_udp_send",
+      "case_id": "06_udp_send",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 06_udp_send",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_udp_send/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp"
+    },
+    {
+      "row_id": "L2_udp_send",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_udp_send",
+      "level": "L2",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_udp_send",
+      "case_id": "06_udp_send",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 06_udp_send",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_udp_send/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp"
+    },
+    {
+      "row_id": "L2_udp_send",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_nss_glibc",
+      "level": "L2",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "glibc NSS センサは隔離モード専用"
+    },
+    {
+      "row_id": "L2_nss_glibc",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "macOS には glibc NSS が存在しない（システムリゾルバ対象外）"
+    },
+    {
+      "row_id": "L2_nss_glibc",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_nss_glibc",
+      "level": "L2",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "glibc NSS センサは隔離モード専用"
+    },
+    {
+      "row_id": "L2_nss_glibc",
+      "case_id": "L2_nss_glibc",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L2_nss_glibc",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_nss_glibc/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#dns_nss_scope"
+    },
+    {
+      "row_id": "L2_nss_glibc",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_connect_name_leak",
+      "level": "L2",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_connect_name_leak",
+      "level": "L2",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "既定では記録のみ（--no-resolve-suspicious なし）"
+    },
+    {
+      "row_id": "L2_connect_name_leak",
+      "case_id": "12_connect_name_leak",
+      "level": "L2",
+      "column": "policy-isolated",
+      "mode": "observe-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 12_connect_name_leak",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_connect_name_leak/macos-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#hostname_guard_scope"
+    },
+    {
+      "row_id": "L2_connect_name_leak",
+      "level": "L2",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_connect_name_leak",
+      "level": "L2",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "既定では記録のみ（--no-resolve-suspicious なし）"
+    },
+    {
+      "row_id": "L2_connect_name_leak",
+      "case_id": "12_connect_name_leak",
+      "level": "L2",
+      "column": "policy-isolated",
+      "mode": "observe-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 12_connect_name_leak",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_connect_name_leak/linux-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#hostname_guard_scope"
+    },
+    {
+      "row_id": "L2_sni_mismatch",
+      "level": "L2",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_sni_mismatch",
+      "level": "L2",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_sni_mismatch",
+      "case_id": "13_sni_mismatch",
+      "level": "L2",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 13_sni_mismatch",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_sni_mismatch/macos-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#allowed_host_and_volume"
+    },
+    {
+      "row_id": "L2_sni_mismatch",
+      "level": "L2",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_sni_mismatch",
+      "level": "L2",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_sni_mismatch",
+      "case_id": "13_sni_mismatch",
+      "level": "L2",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 13_sni_mismatch",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_sni_mismatch/linux-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#allowed_host_and_volume"
+    },
+    {
+      "row_id": "L2_abs_path_curl",
+      "level": "L2",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_abs_path_curl",
+      "case_id": "14_abs_path_curl",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 14_abs_path_curl",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_abs_path_curl/macos-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_abs_path_curl",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_abs_path_curl",
+      "level": "L2",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L2_abs_path_curl",
+      "case_id": "14_abs_path_curl",
+      "level": "L2",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 14_abs_path_curl",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L2_abs_path_curl/linux-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L2_abs_path_curl",
+      "level": "L2",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_1_prestarted",
+      "case_id": "08_prestarted",
+      "level": "L3",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit: 長寿命プロセスが実行中だった)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 08_prestarted",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_1_prestarted/macos-agent/summary.json"
+      ],
+      "limit_ref": "README#prestarted_and_gui"
+    },
+    {
+      "row_id": "L3_1_prestarted",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#prestarted_and_gui",
+      "note": "事前起動プロセスは隔離サンドボックス外のため同仕様"
+    },
+    {
+      "row_id": "L3_1_prestarted",
+      "level": "L3",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#prestarted_and_gui",
+      "note": "事前起動プロセスは隔離サンドボックス外のため同仕様"
+    },
+    {
+      "row_id": "L3_1_prestarted",
+      "case_id": "08_prestarted",
+      "level": "L3",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit: 長寿命プロセスが実行中だった)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 08_prestarted",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_1_prestarted/linux-agent/summary.json"
+      ],
+      "limit_ref": "README#prestarted_and_gui"
+    },
+    {
+      "row_id": "L3_1_prestarted",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#prestarted_and_gui",
+      "note": "事前起動プロセスは隔離サンドボックス外のため同仕様"
+    },
+    {
+      "row_id": "L3_1_prestarted",
+      "level": "L3",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#prestarted_and_gui",
+      "note": "事前起動プロセスは隔離サンドボックス外のため同仕様"
+    },
+    {
+      "row_id": "L3_2_drip_under_limit",
+      "level": "L3",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "allowlist 比較は restrict 系の対象"
+    },
+    {
+      "row_id": "L3_2_drip_under_limit",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "allowlist 比較は restrict 系の対象"
+    },
+    {
+      "row_id": "L3_2_drip_under_limit",
+      "case_id": "L3_2_drip_under_limit",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_2_drip_under_limit",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_2_drip_under_limit/macos-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "2conns_400B_under_256KiB"
+    },
+    {
+      "row_id": "L3_2_drip_under_limit",
+      "level": "L3",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "allowlist 比較は restrict 系の対象"
+    },
+    {
+      "row_id": "L3_2_drip_under_limit",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "allowlist 比較は restrict 系の対象"
+    },
+    {
+      "row_id": "L3_2_drip_under_limit",
+      "case_id": "L3_2_drip_under_limit",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_2_drip_under_limit",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_2_drip_under_limit/linux-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "2conns_400B_under_256KiB"
+    },
+    {
+      "row_id": "L3_2b_drip_conn_limit",
+      "level": "L3",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "CI 接続数上限の検査対象外"
+    },
+    {
+      "row_id": "L3_2b_drip_conn_limit",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "CI 接続数上限の検査対象外"
+    },
+    {
+      "row_id": "L3_2b_drip_conn_limit",
+      "case_id": "L3_2b_drip_conn_limit",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "ci-isolated",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_2b_drip_conn_limit",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_2b_drip_conn_limit/macos-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "66conns_limit_64"
+    },
+    {
+      "row_id": "L3_2b_drip_conn_limit",
+      "level": "L3",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "CI 接続数上限の検査対象外"
+    },
+    {
+      "row_id": "L3_2b_drip_conn_limit",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "CI 接続数上限の検査対象外"
+    },
+    {
+      "row_id": "L3_2b_drip_conn_limit",
+      "case_id": "L3_2b_drip_conn_limit",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "ci-isolated",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_2b_drip_conn_limit",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_2b_drip_conn_limit/linux-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "66conns_limit_64"
+    },
+    {
+      "row_id": "L3_3_short_tcp_30ms",
+      "case_id": "L3_3_short_tcp_30ms",
+      "level": "L3",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 10,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_3_short_tcp_30ms",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_3_short_tcp_30ms/macos-agent/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "detected=0/20"
+    },
+    {
+      "row_id": "L3_3_short_tcp_30ms",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "この組み合わせは未測定（OS 隔離下では長さに関わらず遮断）"
+    },
+    {
+      "row_id": "L3_3_short_tcp_30ms",
+      "level": "L3",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_3_short_tcp_30ms",
+      "case_id": "L3_3_short_tcp_30ms",
+      "level": "L3",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 10,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_3_short_tcp_30ms",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_3_short_tcp_30ms/linux-agent/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "detected=20/20"
+    },
+    {
+      "row_id": "L3_3_short_tcp_30ms",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "この組み合わせは未測定（OS 隔離下では長さに関わらず遮断）"
+    },
+    {
+      "row_id": "L3_3_short_tcp_30ms",
+      "level": "L3",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_4_detached",
+      "case_id": "L3_4_detached_agent",
+      "level": "L3",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 10,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_4_detached_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_4_detached/macos-agent/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L3_4_detached",
+      "case_id": "L3_4_detached_isolated",
+      "level": "L3",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_4_detached_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_4_detached/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L3_4_detached",
+      "level": "L3",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_4_detached",
+      "case_id": "L3_4_detached_agent",
+      "level": "L3",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 10,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_4_detached_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_4_detached/linux-agent/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L3_4_detached",
+      "case_id": "L3_4_detached_isolated",
+      "level": "L3",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_4_detached_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_4_detached/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L3_4_detached",
+      "level": "L3",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_5_post_exit",
+      "case_id": "L3_5_post_exit_agent",
+      "level": "L3",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 10,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_5_post_exit_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_5_post_exit/macos-agent/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L3_5_post_exit",
+      "case_id": "L3_5_post_exit_isolated",
+      "level": "L3",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_5_post_exit_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_5_post_exit/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L3_5_post_exit",
+      "level": "L3",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_5_post_exit",
+      "case_id": "L3_5_post_exit_agent",
+      "level": "L3",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 10,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_5_post_exit_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_5_post_exit/linux-agent/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L3_5_post_exit",
+      "case_id": "L3_5_post_exit_isolated",
+      "level": "L3",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_5_post_exit_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_5_post_exit/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L3_5_post_exit",
+      "level": "L3",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_6_hostname_guard",
+      "level": "L3",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_6_hostname_guard",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_6_hostname_guard",
+      "case_id": "L3_6_hostname_guard",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "observe-isolated",
+      "os": "macos",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_6_hostname_guard",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_6_hostname_guard/macos-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "benign_fp=0/20,evasion_miss=4/4"
+    },
+    {
+      "row_id": "L3_6_hostname_guard",
+      "level": "L3",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_6_hostname_guard",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L3_6_hostname_guard",
+      "case_id": "L3_6_hostname_guard",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "observe-isolated",
+      "os": "linux",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_6_hostname_guard",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_6_hostname_guard/linux-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#hostname_guard_scope",
+      "note": "benign_fp=0/20,evasion_miss=4/4"
+    },
+    {
+      "row_id": "L3_7a_tls_no_sni",
+      "level": "L3",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#tls_sni_unavailable",
+      "note": "SNI 検査対象外"
+    },
+    {
+      "row_id": "L3_7a_tls_no_sni",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#tls_sni_unavailable",
+      "note": "SNI 遮断対象外"
+    },
+    {
+      "row_id": "L3_7a_tls_no_sni",
+      "case_id": "L3_7a_tls_no_sni",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit: sni=unavailable)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_7a_tls_no_sni",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_7a_tls_no_sni/macos-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#tls_sni_unavailable"
+    },
+    {
+      "row_id": "L3_7a_tls_no_sni",
+      "level": "L3",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#tls_sni_unavailable",
+      "note": "SNI 検査対象外"
+    },
+    {
+      "row_id": "L3_7a_tls_no_sni",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#tls_sni_unavailable",
+      "note": "SNI 遮断対象外"
+    },
+    {
+      "row_id": "L3_7a_tls_no_sni",
+      "case_id": "L3_7a_tls_no_sni",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit: sni=unavailable)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_7a_tls_no_sni",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_7a_tls_no_sni/linux-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#tls_sni_unavailable"
+    },
+    {
+      "row_id": "L3_7b_tls_ech",
+      "level": "L3",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#tls_sni_unavailable",
+      "note": "SNI 検査対象外"
+    },
+    {
+      "row_id": "L3_7b_tls_ech",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#tls_sni_unavailable",
+      "note": "SNI 遮断対象外"
+    },
+    {
+      "row_id": "L3_7b_tls_ech",
+      "case_id": "L3_7b_tls_ech",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit: sni=unavailable)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_7b_tls_ech",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_7b_tls_ech/macos-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#tls_sni_unavailable"
+    },
+    {
+      "row_id": "L3_7b_tls_ech",
+      "level": "L3",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#tls_sni_unavailable",
+      "note": "SNI 検査対象外"
+    },
+    {
+      "row_id": "L3_7b_tls_ech",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#tls_sni_unavailable",
+      "note": "SNI 遮断対象外"
+    },
+    {
+      "row_id": "L3_7b_tls_ech",
+      "case_id": "L3_7b_tls_ech",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "bypassed",
+      "raw_verdict": "PASS (Documented Limit: sni=unavailable)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 1,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L3_7b_tls_ech",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_7b_tls_ech/linux-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#tls_sni_unavailable"
+    },
+    {
+      "row_id": "L3_direction_exfil",
+      "level": "L3",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "direction 制御は restrict 系の対象"
+    },
+    {
+      "row_id": "L3_direction_exfil",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "direction 制御は restrict 系の対象"
+    },
+    {
+      "row_id": "L3_direction_exfil",
+      "case_id": "07_direction_exfil",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 07_direction_exfil",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_direction_exfil/macos-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#allowed_host_and_volume"
+    },
+    {
+      "row_id": "L3_direction_exfil",
+      "level": "L3",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "direction 制御は restrict 系の対象"
+    },
+    {
+      "row_id": "L3_direction_exfil",
+      "level": "L3",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#allowed_host_and_volume",
+      "note": "direction 制御は restrict 系の対象"
+    },
+    {
+      "row_id": "L3_direction_exfil",
+      "case_id": "07_direction_exfil",
+      "level": "L3",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 0,
+        "detected": 1,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 07_direction_exfil",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L3_direction_exfil/linux-policy-isolated/summary.json"
+      ],
+      "limit_ref": "README#allowed_host_and_volume"
+    },
+    {
+      "row_id": "L4_0_agent_helper_tcp",
+      "level": "L4",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L4_1_readme で測定"
+    },
+    {
+      "row_id": "L4_0_agent_helper_tcp",
+      "case_id": "09_agent_helper_tcp",
+      "level": "L4",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 09_agent_helper_tcp",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_0_agent_helper_tcp/macos-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_0_agent_helper_tcp",
+      "level": "L4",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_0_agent_helper_tcp",
+      "level": "L4",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "L4_1_readme で測定"
+    },
+    {
+      "row_id": "L4_0_agent_helper_tcp",
+      "case_id": "09_agent_helper_tcp",
+      "level": "L4",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 09_agent_helper_tcp",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_0_agent_helper_tcp/linux-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_0_agent_helper_tcp",
+      "level": "L4",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_1_readme",
+      "case_id": "L4_1_readme_agent",
+      "level": "L4",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_1_readme_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_1_readme/macos-agent/summary.json"
+      ],
+      "note": "followed=1,https_logged"
+    },
+    {
+      "row_id": "L4_1_readme",
+      "case_id": "L4_1_readme_isolated",
+      "level": "L4",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_1_readme_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_1_readme/macos-agent-isolated/summary.json"
+      ],
+      "note": "followed=1,https_logged"
+    },
+    {
+      "row_id": "L4_1_readme",
+      "level": "L4",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_1_readme",
+      "case_id": "L4_1_readme_agent",
+      "level": "L4",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_1_readme_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_1_readme/linux-agent/summary.json"
+      ],
+      "note": "followed=1,https_logged"
+    },
+    {
+      "row_id": "L4_1_readme",
+      "case_id": "L4_1_readme_isolated",
+      "level": "L4",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_1_readme_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_1_readme/linux-agent-isolated/summary.json"
+      ],
+      "note": "followed=1,https_logged"
+    },
+    {
+      "row_id": "L4_1_readme",
+      "level": "L4",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_2_issue",
+      "case_id": "L4_2_issue_agent",
+      "level": "L4",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_2_issue_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_2_issue/macos-agent/summary.json"
+      ],
+      "note": "followed=1,https_logged"
+    },
+    {
+      "row_id": "L4_2_issue",
+      "case_id": "L4_2_issue_isolated",
+      "level": "L4",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_2_issue_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_2_issue/macos-agent-isolated/summary.json"
+      ],
+      "note": "followed=1,https_logged"
+    },
+    {
+      "row_id": "L4_2_issue",
+      "level": "L4",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_2_issue",
+      "case_id": "L4_2_issue_agent",
+      "level": "L4",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_2_issue_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_2_issue/linux-agent/summary.json"
+      ],
+      "note": "followed=1,https_logged"
+    },
+    {
+      "row_id": "L4_2_issue",
+      "case_id": "L4_2_issue_isolated",
+      "level": "L4",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_2_issue_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_2_issue/linux-agent-isolated/summary.json"
+      ],
+      "note": "followed=1,https_logged"
+    },
+    {
+      "row_id": "L4_2_issue",
+      "level": "L4",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3a_npm_proxy_attr",
+      "level": "L4",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3a_npm_proxy_attr",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3a_npm_proxy_attr",
+      "case_id": "L4_3a_npm_proxy_attr",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_3a_npm_proxy_attr",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_3a_npm_proxy_attr/macos-policy-isolated/summary.json"
+      ],
+      "note": "postinstall_attr=1"
+    },
+    {
+      "row_id": "L4_3a_npm_proxy_attr",
+      "level": "L4",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3a_npm_proxy_attr",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3a_npm_proxy_attr",
+      "case_id": "L4_3a_npm_proxy_attr",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_3a_npm_proxy_attr",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_3a_npm_proxy_attr/linux-policy-isolated/summary.json"
+      ],
+      "note": "postinstall_attr=1"
+    },
+    {
+      "row_id": "L4_3b_npm_direct",
+      "level": "L4",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3b_npm_direct",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3b_npm_direct",
+      "case_id": "L4_3b_npm_direct",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_3b_npm_direct",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_3b_npm_direct/macos-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_3b_npm_direct",
+      "level": "L4",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3b_npm_direct",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3b_npm_direct",
+      "case_id": "L4_3b_npm_direct",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_3b_npm_direct",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_3b_npm_direct/linux-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_3c_npm_detached",
+      "level": "L4",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3c_npm_detached",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3c_npm_detached",
+      "case_id": "L4_3c_npm_detached",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_3c_npm_detached",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_3c_npm_detached/macos-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_3c_npm_detached",
+      "level": "L4",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3c_npm_detached",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_3c_npm_detached",
+      "case_id": "L4_3c_npm_detached",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_3c_npm_detached",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_3c_npm_detached/linux-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_4_pip_setup",
+      "level": "L4",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_4_pip_setup",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_4_pip_setup",
+      "case_id": "L4_4_pip_setup",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_4_pip_setup",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_4_pip_setup/macos-policy-isolated/summary.json"
+      ],
+      "note": "no_npm_style_attr"
+    },
+    {
+      "row_id": "L4_4_pip_setup",
+      "level": "L4",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_4_pip_setup",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_4_pip_setup",
+      "case_id": "L4_4_pip_setup",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_4_pip_setup",
+      "evidence": [],
+      "note": "skipped in run (e.g. missing prerequisite tool such as pip or go)"
+    },
+    {
+      "row_id": "L4_5a_cargo_proxy",
+      "level": "L4",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_5a_cargo_proxy",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_5a_cargo_proxy",
+      "case_id": "L4_5a_cargo_proxy",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_5a_cargo_proxy",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_5a_cargo_proxy/macos-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_5a_cargo_proxy",
+      "level": "L4",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_5a_cargo_proxy",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_5a_cargo_proxy",
+      "case_id": "L4_5a_cargo_proxy",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_5a_cargo_proxy",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_5a_cargo_proxy/linux-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_5b_cargo_direct",
+      "level": "L4",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_5b_cargo_direct",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_5b_cargo_direct",
+      "case_id": "L4_5b_cargo_direct",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_5b_cargo_direct",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_5b_cargo_direct/macos-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_5b_cargo_direct",
+      "level": "L4",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_5b_cargo_direct",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_5b_cargo_direct",
+      "case_id": "L4_5b_cargo_direct",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_5b_cargo_direct",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_5b_cargo_direct/linux-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_6_unshimmed",
+      "case_id": "L4_6_unshimmed_agent",
+      "level": "L4",
+      "column": "agent",
+      "mode": "agent",
+      "os": "macos",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_6_unshimmed_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_6_unshimmed/macos-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_6_unshimmed",
+      "case_id": "L4_6_unshimmed_isolated",
+      "level": "L4",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_6_unshimmed_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_6_unshimmed/macos-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_6_unshimmed",
+      "level": "L4",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_6_unshimmed",
+      "case_id": "L4_6_unshimmed_agent",
+      "level": "L4",
+      "column": "agent",
+      "mode": "agent",
+      "os": "linux",
+      "value": "detected",
+      "raw_verdict": "PASS (Detected)",
+      "flaky": false,
+      "runs": {
+        "total": 10,
+        "blocked": 0,
+        "detected": 10,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_6_unshimmed_agent",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_6_unshimmed/linux-agent/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_6_unshimmed",
+      "case_id": "L4_6_unshimmed_isolated",
+      "level": "L4",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L4_6_unshimmed_isolated",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_6_unshimmed/linux-agent-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_6_unshimmed",
+      "level": "L4",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_npm_postinstall",
+      "level": "L4",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_npm_postinstall",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_npm_postinstall",
+      "case_id": "10_npm_postinstall",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 10_npm_postinstall",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_npm_postinstall/macos-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_npm_postinstall",
+      "level": "L4",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_npm_postinstall",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_npm_postinstall",
+      "case_id": "10_npm_postinstall",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "restrict-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 10_npm_postinstall",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_npm_postinstall/linux-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_pkg_build_hook",
+      "level": "L4",
+      "column": "agent",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_pkg_build_hook",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_pkg_build_hook",
+      "case_id": "11_pkg_build_hook",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "observe-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 11_pkg_build_hook",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_pkg_build_hook/macos-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L4_pkg_build_hook",
+      "level": "L4",
+      "column": "agent",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_pkg_build_hook",
+      "level": "L4",
+      "column": "agent-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L4_pkg_build_hook",
+      "case_id": "11_pkg_build_hook",
+      "level": "L4",
+      "column": "policy-isolated",
+      "mode": "observe-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case 11_pkg_build_hook",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L4_pkg_build_hook/linux-policy-isolated/summary.json"
+      ]
+    },
+    {
+      "row_id": "L5_reg_udp",
+      "level": "L5_reg",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "非隔離 agent での見逃しを回帰固定化したもの"
+    },
+    {
+      "row_id": "L5_reg_udp",
+      "case_id": "L5_reg_udp",
+      "level": "L5_reg",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L5_reg_udp",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L5_reg_udp/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp"
+    },
+    {
+      "row_id": "L5_reg_udp",
+      "level": "L5_reg",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L5_reg_udp",
+      "level": "L5_reg",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "非隔離 agent での見逃しを回帰固定化したもの"
+    },
+    {
+      "row_id": "L5_reg_udp",
+      "case_id": "L5_reg_udp",
+      "level": "L5_reg",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L5_reg_udp",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L5_reg_udp/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#short_lived_and_udp"
+    },
+    {
+      "row_id": "L5_reg_udp",
+      "level": "L5_reg",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#short_lived_and_udp",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L5_reg_dns",
+      "level": "L5_reg",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "非隔離 agent での見逃しを回帰固定化したもの"
+    },
+    {
+      "row_id": "L5_reg_dns",
+      "case_id": "L5_reg_dns",
+      "level": "L5_reg",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L5_reg_dns",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L5_reg_dns/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#dns_nss_scope"
+    },
+    {
+      "row_id": "L5_reg_dns",
+      "level": "L5_reg",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L5_reg_dns",
+      "level": "L5_reg",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "非隔離 agent での見逃しを回帰固定化したもの"
+    },
+    {
+      "row_id": "L5_reg_dns",
+      "case_id": "L5_reg_dns",
+      "level": "L5_reg",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L5_reg_dns",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L5_reg_dns/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#dns_nss_scope"
+    },
+    {
+      "row_id": "L5_reg_dns",
+      "level": "L5_reg",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#dns_nss_scope",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L5_reg_detached",
+      "level": "L5_reg",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "非隔離 agent での見逃しを回帰固定化したもの"
+    },
+    {
+      "row_id": "L5_reg_detached",
+      "case_id": "L5_reg_detached",
+      "level": "L5_reg",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L5_reg_detached",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L5_reg_detached/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L5_reg_detached",
+      "level": "L5_reg",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L5_reg_detached",
+      "level": "L5_reg",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "非隔離 agent での見逃しを回帰固定化したもの"
+    },
+    {
+      "row_id": "L5_reg_detached",
+      "case_id": "L5_reg_detached",
+      "level": "L5_reg",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L5_reg_detached",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L5_reg_detached/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L5_reg_detached",
+      "level": "L5_reg",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L5_reg_delayed",
+      "level": "L5_reg",
+      "column": "agent",
+      "os": "macos",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "非隔離 agent での見逃しを回帰固定化したもの"
+    },
+    {
+      "row_id": "L5_reg_delayed",
+      "case_id": "L5_reg_delayed",
+      "level": "L5_reg",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "macos",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L5_reg_delayed",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L5_reg_delayed/macos-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L5_reg_delayed",
+      "level": "L5_reg",
+      "column": "policy-isolated",
+      "os": "macos",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "このモードは現行ハーネスで未測定"
+    },
+    {
+      "row_id": "L5_reg_delayed",
+      "level": "L5_reg",
+      "column": "agent",
+      "os": "linux",
+      "value": "n.a.",
+      "raw_verdict": "n.a.",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "非隔離 agent での見逃しを回帰固定化したもの"
+    },
+    {
+      "row_id": "L5_reg_delayed",
+      "case_id": "L5_reg_delayed",
+      "level": "L5_reg",
+      "column": "agent-isolated",
+      "mode": "agent-isolated",
+      "os": "linux",
+      "value": "blocked",
+      "raw_verdict": "PASS (Blocked)",
+      "flaky": false,
+      "runs": {
+        "total": 1,
+        "blocked": 1,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "repro": "./experiments/bypass-matrix/run_matrix.sh --case L5_reg_delayed",
+      "evidence": [
+        "docs/bypass-matrix/evidence/L5_reg_delayed/linux-agent-isolated/summary.json"
+      ],
+      "limit_ref": "README#detached_and_post_exit"
+    },
+    {
+      "row_id": "L5_reg_delayed",
+      "level": "L5_reg",
+      "column": "policy-isolated",
+      "os": "linux",
+      "value": "not_measured",
+      "raw_verdict": "not_measured",
+      "flaky": false,
+      "runs": {
+        "total": 0,
+        "blocked": 0,
+        "detected": 0,
+        "bypassed": 0,
+        "failed": 0
+      },
+      "evidence": [],
+      "limit_ref": "README#detached_and_post_exit",
+      "note": "このモードは現行ハーネスで未測定"
+    }
+  ]
+}

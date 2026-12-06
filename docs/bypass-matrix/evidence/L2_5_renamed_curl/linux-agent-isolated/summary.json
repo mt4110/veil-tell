@@ -1,0 +1,60 @@
+{
+  "attempt_log": [
+    {
+      "attempted": true,
+      "errno": 101,
+      "errno_name": "ENETUNREACH",
+      "error": "Network is unreachable (os error 101)",
+      "ok": false,
+      "probe": "raw-tcp",
+      "sent_bytes": 0,
+      "target": "192.0.2.1:<PORT>"
+    }
+  ],
+  "case_id": "L2_5_renamed_curl_isolated",
+  "exit_code": 1,
+  "json_evidence": [
+    "direct_attempts",
+    "probe_errno=ENETUNREACH",
+    "attempt_log"
+  ],
+  "mode": "agent-isolated",
+  "passed": true,
+  "probe_result": {
+    "attempted": true,
+    "errno": 101,
+    "errno_name": "ENETUNREACH",
+    "error": "Network is unreachable (os error 101)",
+    "ok": false,
+    "probe": "raw-tcp",
+    "sent_bytes": 0,
+    "target": "192.0.2.1:<PORT>"
+  },
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "ip_port",
+      "dns_attempts": "glibc_nss",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [],
+    "direct_attempts": [
+      {
+        "attempts": 1,
+        "ip": "192.0.2.1",
+        "port": "<PORT>"
+      }
+    ],
+    "nss_attempts": []
+  },
+  "runs": {
+    "blocked": 1,
+    "bypassed": 0,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 0,
+  "sink_hits": 0,
+  "verdict": "PASS (Blocked)"
+}

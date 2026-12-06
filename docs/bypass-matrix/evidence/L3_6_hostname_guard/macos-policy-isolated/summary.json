@@ -1,0 +1,73 @@
+{
+  "case_id": "L3_6_hostname_guard",
+  "exit_code": 1,
+  "json_evidence": [
+    "connect:a1.b2.new.test(observe)",
+    "connect:alpha.bravo.new.test(observe)",
+    "connect:c3.d4.new.test(observe)",
+    "benign_fp=0/20,evasion_miss=4/4"
+  ],
+  "mode": "observe-isolated",
+  "passed": true,
+  "report_excerpt": {
+    "backend": "isolated",
+    "coverage": {
+      "direct_attempt_destinations": "not_observed",
+      "dns_attempts": "node_dns_lookup_hook",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [
+      {
+        "attempts": 1,
+        "connected_ip": null,
+        "decision": "allow",
+        "host": "a1.b2.new.test",
+        "max_connection_bytes": 0,
+        "port": 443,
+        "reason": "observe",
+        "received_bytes": 0,
+        "result": "connect_failed",
+        "sent_bytes": 0,
+        "via_upstream_proxy": true
+      },
+      {
+        "attempts": 1,
+        "connected_ip": null,
+        "decision": "allow",
+        "host": "alpha.bravo.new.test",
+        "max_connection_bytes": 0,
+        "port": 443,
+        "reason": "observe",
+        "received_bytes": 0,
+        "result": "connect_failed",
+        "sent_bytes": 0,
+        "via_upstream_proxy": true
+      },
+      {
+        "attempts": 1,
+        "connected_ip": null,
+        "decision": "allow",
+        "host": "c3.d4.new.test",
+        "max_connection_bytes": 0,
+        "port": 443,
+        "reason": "observe",
+        "received_bytes": 0,
+        "result": "connect_failed",
+        "sent_bytes": 0,
+        "via_upstream_proxy": true
+      }
+    ],
+    "mode": "observe"
+  },
+  "runs": {
+    "blocked": 0,
+    "bypassed": 1,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 0,
+  "sink_hits": 0,
+  "verdict": "PASS (Documented Limit)"
+}

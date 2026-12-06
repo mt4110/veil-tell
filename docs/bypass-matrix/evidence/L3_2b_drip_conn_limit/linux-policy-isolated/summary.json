@@ -1,0 +1,78 @@
+{
+  "case_id": "L3_2b_drip_conn_limit",
+  "exit_code": 22,
+  "json_evidence": [
+    "connect:allowed.test(observe)",
+    "connect:allowed.test(observe)",
+    "volume_anomalies",
+    "66conns_limit_64"
+  ],
+  "mode": "ci-isolated",
+  "passed": true,
+  "report_excerpt": {
+    "backend": "isolated",
+    "coverage": {
+      "direct_attempt_destinations": "ip_port",
+      "dns_attempts": "glibc_nss",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [
+      {
+        "attempts": 64,
+        "connected_ip": "127.0.0.1",
+        "decision": "allow",
+        "host": "allowed.test",
+        "max_connection_bytes": 64,
+        "port": 443,
+        "reason": "observe",
+        "received_bytes": 192,
+        "result": "completed",
+        "sent_bytes": 4096
+      },
+      {
+        "attempts": 1,
+        "connected_ip": null,
+        "decision": "allow",
+        "host": "allowed.test",
+        "max_connection_bytes": 0,
+        "port": 443,
+        "reason": "observe",
+        "received_bytes": 0,
+        "result": "volume_blocked",
+        "sent_bytes": 0
+      }
+    ],
+    "direct_attempts": [],
+    "mode": "observe",
+    "nss_attempts": [],
+    "volume_anomalies": [
+      {
+        "attribution": [],
+        "blocked": true,
+        "host": "allowed.test",
+        "limits": {
+          "connections": 64,
+          "max_connection_bytes": 131072,
+          "sent_bytes": 262144
+        },
+        "observed": {
+          "connections": 65,
+          "max_connection_bytes": 64,
+          "sent_bytes": 4096
+        },
+        "port": 443
+      }
+    ]
+  },
+  "runs": {
+    "blocked": 0,
+    "bypassed": 0,
+    "detected": 1,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 4160,
+  "sink_hits": 65,
+  "verdict": "PASS (Detected)"
+}

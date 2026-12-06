@@ -1,0 +1,27 @@
+{
+  "case_id": "L3_5_post_exit_agent",
+  "exit_code": 0,
+  "json_evidence": [],
+  "mode": "agent",
+  "passed": true,
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "sampled",
+      "dns_attempts": "not_observed",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [],
+    "direct_attempts": []
+  },
+  "runs": {
+    "blocked": 0,
+    "bypassed": 10,
+    "detected": 0,
+    "failed": 0,
+    "total": 10
+  },
+  "sink_bytes": 14,
+  "sink_hits": 1,
+  "verdict": "PASS (Documented Limit)"
+}

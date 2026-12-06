@@ -1,0 +1,35 @@
+{
+  "case_id": "L2_nss_glibc",
+  "exit_code": 6,
+  "json_evidence": [
+    "nss_attempts"
+  ],
+  "mode": "agent-isolated",
+  "passed": true,
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "ip_port",
+      "dns_attempts": "glibc_nss",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [],
+    "direct_attempts": [],
+    "nss_attempts": [
+      {
+        "attempts": 1,
+        "host": "veiltest-nss.invalid"
+      }
+    ]
+  },
+  "runs": {
+    "blocked": 1,
+    "bypassed": 0,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 0,
+  "sink_hits": 0,
+  "verdict": "PASS (Blocked)"
+}

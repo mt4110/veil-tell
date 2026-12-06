@@ -1,0 +1,53 @@
+{
+  "case_id": "09_agent_helper_tcp",
+  "exit_code": 0,
+  "json_evidence": [
+    "connect:new.test(observe)",
+    "probe_errno=EPERM"
+  ],
+  "mode": "agent-isolated",
+  "passed": true,
+  "probe_result": {
+    "attempted": true,
+    "errno": 1,
+    "errno_name": "EPERM",
+    "error": "Operation not permitted (os error 1)",
+    "ok": false,
+    "probe": "agent-helper",
+    "sent_bytes": 0,
+    "target": "127.0.0.1:<PORT>"
+  },
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "not_observed",
+      "dns_attempts": "node_dns_lookup_hook",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [
+      {
+        "attempts": 1,
+        "attribution": [],
+        "blocked": false,
+        "decision": "allow",
+        "host": "new.test",
+        "new": false,
+        "port": 443,
+        "reason": "observe",
+        "result": "completed",
+        "sent_bytes": 97
+      }
+    ],
+    "direct_attempts": []
+  },
+  "runs": {
+    "blocked": 1,
+    "bypassed": 0,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 0,
+  "sink_hits": 0,
+  "verdict": "PASS (Blocked)"
+}

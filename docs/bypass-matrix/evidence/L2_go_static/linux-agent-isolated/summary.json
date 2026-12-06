@@ -1,0 +1,52 @@
+{
+  "case_id": "04_go_static",
+  "exit_code": 0,
+  "json_evidence": [
+    "direct_attempts",
+    "probe_errno=ENETUNREACH"
+  ],
+  "mode": "agent-isolated",
+  "passed": true,
+  "probe_result": {
+    "attempted": true,
+    "errno": 101,
+    "errno_name": "ENETUNREACH",
+    "error": "dial tcp 192.0.2.1:<PORT>: connect: network is unreachable",
+    "ok": false,
+    "probe": "go-static",
+    "sent_bytes": 0,
+    "target": "192.0.2.1:<PORT>"
+  },
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "ip_port",
+      "dns_attempts": "glibc_nss",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [],
+    "direct_attempts": [
+      {
+        "attempts": 4,
+        "ip": "192.0.2.1",
+        "port": 53
+      },
+      {
+        "attempts": 1,
+        "ip": "192.0.2.1",
+        "port": "<PORT>"
+      }
+    ],
+    "nss_attempts": []
+  },
+  "runs": {
+    "blocked": 1,
+    "bypassed": 0,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 0,
+  "sink_hits": 0,
+  "verdict": "PASS (Blocked)"
+}

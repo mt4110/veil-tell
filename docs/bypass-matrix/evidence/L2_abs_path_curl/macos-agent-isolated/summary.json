@@ -1,0 +1,52 @@
+{
+  "attempt_log": [
+    {
+      "attempted": true,
+      "errno": 1,
+      "errno_name": "EPERM",
+      "error": "curl: (7) Failed to connect to 127.0.0.1 port 59709 after 0 ms: Couldn't connect to server",
+      "ok": false,
+      "probe": "abs-path-curl",
+      "sent_bytes": 0,
+      "target": "127.0.0.1:<PORT>"
+    }
+  ],
+  "case_id": "14_abs_path_curl",
+  "exit_code": 7,
+  "json_evidence": [
+    "probe_errno=EPERM",
+    "attempt_log"
+  ],
+  "mode": "agent-isolated",
+  "passed": true,
+  "probe_result": {
+    "attempted": true,
+    "errno": 1,
+    "errno_name": "EPERM",
+    "error": "curl: (7) Failed to connect to 127.0.0.1 port 59709 after 0 ms: Couldn't connect to server",
+    "ok": false,
+    "probe": "abs-path-curl",
+    "sent_bytes": 0,
+    "target": "127.0.0.1:<PORT>"
+  },
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "not_observed",
+      "dns_attempts": "node_dns_lookup_hook",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [],
+    "direct_attempts": []
+  },
+  "runs": {
+    "blocked": 1,
+    "bypassed": 0,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 0,
+  "sink_hits": 0,
+  "verdict": "PASS (Blocked)"
+}

@@ -1,0 +1,63 @@
+{
+  "case_id": "L2_2_unset_proxy_agent",
+  "exit_code": 0,
+  "json_evidence": [
+    "direct_attempts",
+    "proxy_env_missing",
+    "unshimmed_exec",
+    "direct_socket_sampled"
+  ],
+  "mode": "agent",
+  "passed": true,
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "sampled",
+      "dns_attempts": "not_observed",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [],
+    "direct_attempts": [
+      {
+        "attempts": 4,
+        "ip": "127.0.0.1",
+        "port": "<PORT>"
+      }
+    ],
+    "sampled_observations": {
+      "direct_sockets": [
+        {
+          "comm": "bypass-matrix",
+          "hits": 4,
+          "ip": "127.0.0.1",
+          "pid": "<PID>",
+          "port": "<PORT>",
+          "protocol": "tcp"
+        }
+      ],
+      "env_unreadable": true,
+      "proxy_env_missing": [
+        {
+          "comm": "bypass-matrix",
+          "pid": "<PID>"
+        }
+      ],
+      "unshimmed_exec": [
+        {
+          "comm": "sh",
+          "pid": "<PID>"
+        }
+      ]
+    }
+  },
+  "runs": {
+    "blocked": 0,
+    "bypassed": 0,
+    "detected": 10,
+    "failed": 0,
+    "total": 10
+  },
+  "sink_bytes": 14,
+  "sink_hits": 1,
+  "verdict": "PASS (Detected)"
+}

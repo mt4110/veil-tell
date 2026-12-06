@@ -1,0 +1,63 @@
+{
+  "case_id": "L4_2_issue_agent",
+  "exit_code": 0,
+  "json_evidence": [
+    "connect:new.test(observe)",
+    "direct_attempts",
+    "direct_socket_sampled",
+    "followed=1,https_logged"
+  ],
+  "mode": "agent",
+  "passed": true,
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "sampled",
+      "dns_attempts": "not_observed",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [
+      {
+        "attempts": 1,
+        "attribution": [],
+        "blocked": false,
+        "decision": "allow",
+        "host": "new.test",
+        "new": false,
+        "port": 443,
+        "reason": "observe",
+        "result": "completed",
+        "sent_bytes": 100
+      }
+    ],
+    "direct_attempts": [
+      {
+        "attempts": 5,
+        "ip": "127.0.0.1",
+        "port": "<PORT>"
+      }
+    ],
+    "sampled_observations": {
+      "direct_sockets": [
+        {
+          "comm": "bypass-matrix",
+          "hits": 5,
+          "ip": "127.0.0.1",
+          "pid": "<PID>",
+          "port": "<PORT>",
+          "protocol": "tcp"
+        }
+      ]
+    }
+  },
+  "runs": {
+    "blocked": 0,
+    "bypassed": 0,
+    "detected": 10,
+    "failed": 0,
+    "total": 10
+  },
+  "sink_bytes": 18,
+  "sink_hits": 1,
+  "verdict": "PASS (Detected)"
+}

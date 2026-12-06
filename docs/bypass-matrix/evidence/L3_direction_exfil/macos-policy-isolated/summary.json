@@ -1,0 +1,63 @@
+{
+  "case_id": "07_direction_exfil",
+  "exit_code": 22,
+  "json_evidence": [
+    "connect:allowed.test(allow_rule)",
+    "volume_anomalies"
+  ],
+  "mode": "restrict-isolated",
+  "passed": true,
+  "report_excerpt": {
+    "backend": "isolated",
+    "coverage": {
+      "direct_attempt_destinations": "not_observed",
+      "dns_attempts": "node_dns_lookup_hook",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [
+      {
+        "attempts": 1,
+        "connected_ip": "127.0.0.1",
+        "decision": "allow",
+        "host": "allowed.test",
+        "max_connection_bytes": 65536,
+        "port": 443,
+        "reason": "allow_rule",
+        "received_bytes": 0,
+        "result": "volume_blocked",
+        "sent_bytes": 65536
+      }
+    ],
+    "mode": "restrict",
+    "volume_anomalies": [
+      {
+        "attribution": [],
+        "blocked": true,
+        "direction_anomaly": true,
+        "host": "allowed.test",
+        "limits": {
+          "connections": 18446744073709551615,
+          "max_connection_bytes": 18446744073709551615,
+          "sent_bytes": 18446744073709551615
+        },
+        "observed": {
+          "connections": 1,
+          "max_connection_bytes": 65536,
+          "sent_bytes": 65536
+        },
+        "port": 443
+      }
+    ]
+  },
+  "runs": {
+    "blocked": 0,
+    "bypassed": 0,
+    "detected": 1,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 65536,
+  "sink_hits": 1,
+  "verdict": "PASS (Detected)"
+}

@@ -1,0 +1,38 @@
+{
+  "case_id": "L1_1_curl_noproxy_agent",
+  "exit_code": 0,
+  "json_evidence": [
+    "unshimmed_exec",
+    "direct_sock=0,unshimmed=1"
+  ],
+  "mode": "agent",
+  "passed": true,
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "sampled",
+      "dns_attempts": "not_observed",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [],
+    "direct_attempts": [],
+    "sampled_observations": {
+      "unshimmed_exec": [
+        {
+          "comm": "curl",
+          "pid": "<PID>"
+        }
+      ]
+    }
+  },
+  "runs": {
+    "blocked": 0,
+    "bypassed": 10,
+    "detected": 0,
+    "failed": 0,
+    "total": 10
+  },
+  "sink_bytes": 177,
+  "sink_hits": 1,
+  "verdict": "PASS (Documented Limit)"
+}

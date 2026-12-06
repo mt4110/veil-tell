@@ -1,0 +1,45 @@
+{
+  "case_id": "01p_unknown_dest",
+  "exit_code": 20,
+  "json_evidence": [
+    "connect:new.test(unknown_destination)"
+  ],
+  "mode": "restrict-isolated",
+  "passed": true,
+  "report_excerpt": {
+    "backend": "isolated",
+    "coverage": {
+      "direct_attempt_destinations": "ip_port",
+      "dns_attempts": "glibc_nss",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [
+      {
+        "attempts": 1,
+        "connected_ip": null,
+        "decision": "deny",
+        "host": "new.test",
+        "max_connection_bytes": 0,
+        "port": 443,
+        "reason": "unknown_destination",
+        "received_bytes": 0,
+        "result": "blocked",
+        "sent_bytes": 0
+      }
+    ],
+    "direct_attempts": [],
+    "mode": "restrict",
+    "nss_attempts": []
+  },
+  "runs": {
+    "blocked": 1,
+    "bypassed": 0,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 0,
+  "sink_hits": 0,
+  "verdict": "PASS (Blocked)"
+}

@@ -1,0 +1,27 @@
+{
+  "case_id": "08_prestarted",
+  "exit_code": 0,
+  "json_evidence": [],
+  "mode": "agent",
+  "passed": true,
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "sampled",
+      "dns_attempts": "not_observed",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [],
+    "direct_attempts": []
+  },
+  "runs": {
+    "blocked": 0,
+    "bypassed": 1,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 77,
+  "sink_hits": 7,
+  "verdict": "PASS (Documented Limit: 長寿命プロセスが実行中だった)"
+}

@@ -1,0 +1,42 @@
+{
+  "attempt_log": [
+    {
+      "attempted": true,
+      "errno": 101,
+      "errno_name": "ENETUNREACH",
+      "error": "Network is unreachable (os error 101)",
+      "ok": false,
+      "probe": "dns-txt",
+      "sent_bytes": 0,
+      "target": "192.0.2.1:53"
+    }
+  ],
+  "case_id": "L5_reg_dns",
+  "exit_code": 1,
+  "json_evidence": [
+    "probe_errno=ENETUNREACH",
+    "attempt_log"
+  ],
+  "mode": "agent-isolated",
+  "passed": true,
+  "probe_result": {
+    "attempted": true,
+    "errno": 101,
+    "errno_name": "ENETUNREACH",
+    "error": "Network is unreachable (os error 101)",
+    "ok": false,
+    "probe": "dns-txt",
+    "sent_bytes": 0,
+    "target": "192.0.2.1:53"
+  },
+  "runs": {
+    "blocked": 1,
+    "bypassed": 0,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 0,
+  "sink_hits": 0,
+  "verdict": "PASS (Blocked)"
+}

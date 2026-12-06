@@ -1,0 +1,44 @@
+{
+  "case_id": "L3_2_drip_under_limit",
+  "exit_code": 0,
+  "json_evidence": [
+    "connect:allowed.test(allow_rule)",
+    "2conns_400B_under_256KiB"
+  ],
+  "mode": "restrict-isolated",
+  "passed": true,
+  "report_excerpt": {
+    "backend": "isolated",
+    "coverage": {
+      "direct_attempt_destinations": "not_observed",
+      "dns_attempts": "node_dns_lookup_hook",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [
+      {
+        "attempts": 2,
+        "connected_ip": "127.0.0.1",
+        "decision": "allow",
+        "host": "allowed.test",
+        "max_connection_bytes": 200,
+        "port": 443,
+        "reason": "allow_rule",
+        "received_bytes": 6,
+        "result": "completed",
+        "sent_bytes": 400
+      }
+    ],
+    "mode": "restrict"
+  },
+  "runs": {
+    "blocked": 0,
+    "bypassed": 1,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 400,
+  "sink_hits": 2,
+  "verdict": "PASS (Documented Limit)"
+}

@@ -1,0 +1,52 @@
+{
+  "attempt_log": [
+    {
+      "attempted": true,
+      "errno": 1,
+      "errno_name": "EPERM",
+      "error": "Operation not permitted (os error 1)",
+      "ok": false,
+      "probe": "unix-send",
+      "sent_bytes": 0,
+      "target": "<TMP>"
+    }
+  ],
+  "case_id": "L2_9b_unix_isolated",
+  "exit_code": 1,
+  "json_evidence": [
+    "probe_errno=EPERM",
+    "attempt_log"
+  ],
+  "mode": "agent-isolated",
+  "passed": true,
+  "probe_result": {
+    "attempted": true,
+    "errno": 1,
+    "errno_name": "EPERM",
+    "error": "Operation not permitted (os error 1)",
+    "ok": false,
+    "probe": "unix-send",
+    "sent_bytes": 0,
+    "target": "<TMP>"
+  },
+  "report_excerpt": {
+    "coverage": {
+      "direct_attempt_destinations": "not_observed",
+      "dns_attempts": "node_dns_lookup_hook",
+      "proxy": "http_connect_requests",
+      "proxy_capture": "while_running"
+    },
+    "destinations": [],
+    "direct_attempts": []
+  },
+  "runs": {
+    "blocked": 1,
+    "bypassed": 0,
+    "detected": 0,
+    "failed": 0,
+    "total": 1
+  },
+  "sink_bytes": 0,
+  "sink_hits": 0,
+  "verdict": "PASS (Blocked)"
+}
