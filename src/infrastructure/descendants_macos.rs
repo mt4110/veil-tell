@@ -573,7 +573,7 @@ mod tests {
     #[test]
     fn sip_binary_is_not_flagged_as_proxy_env_missing() {
         let mut child = std::process::Command::new("/bin/sleep")
-            .arg("0.8")
+            .arg("5")
             .env("HTTPS_PROXY", "http://veil:secret@127.0.0.1:44444")
             .spawn()
             .unwrap();
@@ -589,6 +589,8 @@ mod tests {
         super::super::sample_once(&cfg, &mut acc);
         std::thread::sleep(std::time::Duration::from_millis(260));
         super::super::sample_once(&cfg, &mut acc);
+        // GitHub macOS runners may allow KERN_PROCARGS2 to read /bin/sleep env; only require env_unreadable when the OS hides it.
+        let env_blocked_by_os = read_proc_args2_env(child.id()).is_none_or(|vars| vars.is_empty());
         let _ = child.kill();
         let _ = child.wait();
         let (obs, _) = acc.into_report();
@@ -597,7 +599,11 @@ mod tests {
             "SIP /bin/sleep should not produce proxy_env_missing: {:?}",
             obs.proxy_env_missing
         );
-        assert!(obs.env_unreadable);
+        if env_blocked_by_os {
+            assert!(obs.env_unreadable);
+        } else {
+            assert!(!obs.env_unreadable);
+        }
     }
 
     #[test]

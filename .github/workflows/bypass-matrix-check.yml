@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'docs/bypass-matrix.md'
+      - 'docs/bypass-matrix/REPRODUCE.md'
       - 'docs/bypass-matrix/results.json'
       - 'docs/bypass-matrix/evidence/**'
       - 'experiments/bypass-matrix/**'
@@ -12,6 +13,7 @@ on:
     branches: [main]
     paths:
       - 'docs/bypass-matrix.md'
+      - 'docs/bypass-matrix/REPRODUCE.md'
       - 'docs/bypass-matrix/results.json'
       - 'docs/bypass-matrix/evidence/**'
       - 'experiments/bypass-matrix/**'

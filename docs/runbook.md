@@ -369,7 +369,7 @@ jq '{
 
 ## 6. image-drop-input で verify を再現する
 
-macOS 27.2 arm64 と Ubuntu 26.04.1 LTS x86_64（`hp-ubuntu`）で、公開版 veil-tell `v0.2.0` の各アーカイブを SHA-256 で照合し、sudo なしで実行しました。両環境で image-drop-input のコミット `1cc4f42b59992bf63cc646ac88bcb0834b6215cc`、Node.js 26.13.0、npm 12.2.2 を使いました。依存キャッシュは OS ごとに準備し、同じ OS の許可・拒否・再許可で同じ初期キャッシュを使いました。 [veil-tell v0.2.0 の配布ページ](https://github.com/mt4110/veil-tell/releases/tag/v0.2.0)
+macOS 27.2 arm64 と Ubuntu 26.04.1 LTS x86_64 で、公開版 veil-tell `v0.2.0` の各アーカイブを SHA-256 で照合し、sudo なしで実行しました。両環境で image-drop-input のコミット `1cc4f42b59992bf63cc646ac88bcb0834b6215cc`、Node.js 26.13.0、npm 12.2.2 を使いました。依存キャッシュは OS ごとに準備し、同じ OS の許可・拒否・再許可で同じ初期キャッシュを使いました。 [veil-tell v0.2.0 の配布ページ](https://github.com/mt4110/veil-tell/releases/tag/v0.2.0)
 
 ### 比較条件と実行コマンド
 
