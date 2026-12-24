@@ -9,7 +9,7 @@
     ] (system:
       let pkgs = nixpkgs.legacyPackages.${system}; in {
         default = pkgs.mkShell {
-          packages = with pkgs; [ rustup mise python3 openssl ]
+          packages = with pkgs; [ rustup mise openssl ]
             ++ lib.optionals stdenv.isLinux [ bubblewrap iproute2 util-linux ];
           shellHook = pkgs.lib.optionalString pkgs.stdenv.isLinux ''
             export VEIL_TELL_BWRAP="${pkgs.bubblewrap}/bin/bwrap"
