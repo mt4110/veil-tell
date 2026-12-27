@@ -456,7 +456,9 @@ fn handle_fstatat(
     let mut st: libc::stat = unsafe { mem::zeroed() };
     let rc = unsafe { libc::fstatat(libc::AT_FDCWD, c_path.as_ptr(), &mut st, flags) };
     if rc < 0 {
-        let err = io::Error::last_os_error().raw_os_error().unwrap_or(libc::ENOENT);
+        let err = io::Error::last_os_error()
+            .raw_os_error()
+            .unwrap_or(libc::ENOENT);
         send_resp(notify_fd, notif.id, 0, -err, false);
         return;
     }
@@ -525,7 +527,9 @@ fn handle_statx(
     let mut stx: libc::statx = unsafe { mem::zeroed() };
     let rc = unsafe { libc::statx(libc::AT_FDCWD, c_path.as_ptr(), flags, mask, &mut stx) };
     if rc < 0 {
-        let err = io::Error::last_os_error().raw_os_error().unwrap_or(libc::ENOENT);
+        let err = io::Error::last_os_error()
+            .raw_os_error()
+            .unwrap_or(libc::ENOENT);
         send_resp(notify_fd, notif.id, 0, -err, false);
         return;
     }

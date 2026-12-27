@@ -29,11 +29,7 @@ pub fn snapshot_tree_sha256(root: &Path) -> io::Result<BTreeMap<String, String>>
     Ok(out)
 }
 
-fn collect_hashes(
-    base: &Path,
-    dir: &Path,
-    out: &mut BTreeMap<String, String>,
-) -> io::Result<()> {
+fn collect_hashes(base: &Path, dir: &Path, out: &mut BTreeMap<String, String>) -> io::Result<()> {
     if !dir.is_dir() {
         return Ok(());
     }
@@ -219,11 +215,9 @@ pub fn finalize_cow_session(
     })
 }
 
-
 #[cfg(target_os = "linux")]
 #[path = "sandlock_cow_linux.rs"]
 pub mod linux_supervisor;
-
 
 #[cfg(test)]
 mod tests {

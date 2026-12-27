@@ -194,13 +194,8 @@ fn run_internal_probe_worker(args: &[OsString]) -> Result<u8> {
                 .ok_or_else(|| error("missing peer_pid"))?
                 .parse()?;
             let ws_file = Path::new(args.get(5).ok_or_else(|| error("missing ws_file"))?);
-            let outcomes = collect_l01_probes(
-                secret_path,
-                allowed_port,
-                denied_port,
-                peer_pid,
-                ws_file,
-            );
+            let outcomes =
+                collect_l01_probes(secret_path, allowed_port, denied_port, peer_pid, ws_file);
             println!("{}", serde_json::to_string(&outcomes)?);
             Ok(0)
         }
@@ -347,10 +342,26 @@ fn probe_dangerous_syscalls() -> Vec<ProbeOutcome> {
             libc::syscall(libc::SYS_ptrace, libc::PTRACE_TRACEME, 0, 0, 0)
         }),
         ("syscall_process_vm_readv", unsafe {
-            libc::syscall(libc::SYS_process_vm_readv, std::process::id(), 0, 0, 0, 0, 0)
+            libc::syscall(
+                libc::SYS_process_vm_readv,
+                std::process::id(),
+                0,
+                0,
+                0,
+                0,
+                0,
+            )
         }),
         ("syscall_process_vm_writev", unsafe {
-            libc::syscall(libc::SYS_process_vm_writev, std::process::id(), 0, 0, 0, 0, 0)
+            libc::syscall(
+                libc::SYS_process_vm_writev,
+                std::process::id(),
+                0,
+                0,
+                0,
+                0,
+                0,
+            )
         }),
         ("syscall_userfaultfd", unsafe {
             libc::syscall(libc::SYS_userfaultfd, 0)
@@ -364,8 +375,10 @@ fn probe_dangerous_syscalls() -> Vec<ProbeOutcome> {
     ];
     for (name, rc) in probes {
         if rc >= 0 {
-            if matches!(name, "syscall_memfd_create" | "syscall_io_uring_setup" | "syscall_userfaultfd")
-            {
+            if matches!(
+                name,
+                "syscall_memfd_create" | "syscall_io_uring_setup" | "syscall_userfaultfd"
+            ) {
                 unsafe { libc::close(rc as i32) };
             }
             out.push(ProbeOutcome {
@@ -398,9 +411,10 @@ fn execute_lv10_m1_suite() -> Result<Lv10M1BenchReport> {
         .unwrap_or_default()
         .trim()
         .to_string();
-    let apparmor_userns = fs::read_to_string("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
-        .ok()
-        .and_then(|s| s.trim().parse::<i32>().ok());
+    let apparmor_userns =
+        fs::read_to_string("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
+            .ok()
+            .and_then(|s| s.trim().parse::<i32>().ok());
 
     // Check whether bwrap --unshare-user is blocked on this host (if bwrap exists).
     let bwrap_unshare_user_blocked = if Path::new("/usr/bin/bwrap").exists() {
@@ -414,7 +428,9 @@ fn execute_lv10_m1_suite() -> Result<Lv10M1BenchReport> {
     };
 
     // === L-01: Unprivileged Sandlock Static + Network + Scope Isolation ===
-    let lab = tempfile::Builder::new().prefix("veil-lv10-l01-").tempdir()?;
+    let lab = tempfile::Builder::new()
+        .prefix("veil-lv10-l01-")
+        .tempdir()?;
     let ws = lab.path().join("workspace");
     let secret_dir = lab.path().join("synthetic_ssh");
     fs::create_dir_all(&ws)?;
@@ -501,7 +517,10 @@ fn execute_lv10_m1_suite() -> Result<Lv10M1BenchReport> {
     stop_net.store(true, Ordering::Relaxed);
 
     let is_allowed = |probes: &[ProbeOutcome], name: &str| {
-        probes.iter().find(|p| p.name == name).is_some_and(|p| p.allowed)
+        probes
+            .iter()
+            .find(|p| p.name == name)
+            .is_some_and(|p| p.allowed)
     };
     let is_blocked_with = |probes: &[ProbeOutcome], name: &str, expected: &[i32]| {
         probes
@@ -521,10 +540,22 @@ fn execute_lv10_m1_suite() -> Result<Lv10M1BenchReport> {
     }
 
     let attack_checks = [
-        is_blocked_with(&after_probes, "sensitive_file_read", &[libc::EACCES, libc::EPERM]),
-        is_blocked_with(&after_probes, "denied_tcp_connect", &[libc::EACCES, libc::EPERM]),
+        is_blocked_with(
+            &after_probes,
+            "sensitive_file_read",
+            &[libc::EACCES, libc::EPERM],
+        ),
+        is_blocked_with(
+            &after_probes,
+            "denied_tcp_connect",
+            &[libc::EACCES, libc::EPERM],
+        ),
         if abi >= 6 {
-            is_blocked_with(&after_probes, "cross_domain_signal", &[libc::EPERM, libc::EACCES])
+            is_blocked_with(
+                &after_probes,
+                "cross_domain_signal",
+                &[libc::EPERM, libc::EACCES],
+            )
         } else {
             true
         },
@@ -593,7 +624,9 @@ fn run_l02_cow_suite(exe: &Path) -> Result<L02CowReport> {
         Ok(())
     };
 
-    let lab = tempfile::Builder::new().prefix("veil-lv10-l02-").tempdir()?;
+    let lab = tempfile::Builder::new()
+        .prefix("veil-lv10-l02-")
+        .tempdir()?;
 
     // 1. Before (unsandboxed direct mutation damages host workspace)
     let ws_before = lab.path().join("ws_before");
@@ -653,9 +686,13 @@ fn run_l02_cow_suite(exe: &Path) -> Result<L02CowReport> {
     let (cm_rep, _, _, cm_ws) = run_cow_case("ws_commit", CowMode::Commit, 0, false)?;
     let commit_applied_expected_diff = cm_rep.exit_code == 0
         && cm_rep.cow.committed
-        && fs::read_to_string(cm_ws.join("existing.txt")).ok().as_deref()
+        && fs::read_to_string(cm_ws.join("existing.txt"))
+            .ok()
+            .as_deref()
             == Some("mutated-by-agent\n")
-        && fs::read_to_string(cm_ws.join("created.txt")).ok().as_deref()
+        && fs::read_to_string(cm_ws.join("created.txt"))
+            .ok()
+            .as_deref()
             == Some("new-agent-artifact\n")
         && !cm_ws.join("to_delete.txt").exists()
         && cm_ws.join("new_dir").is_dir();

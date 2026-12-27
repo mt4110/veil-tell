@@ -9,7 +9,9 @@
 //! 3. **`seccomp-unotify` COW Supervisor**: Optional Copy-on-Write workspace virtualization
 //!    while keeping the real workspace strictly read-only in Landlock.
 
-use crate::domain::sandlock_policy::{CowMode, CowSessionSummary, SandlockConfig, SandlockRunReport};
+use crate::domain::sandlock_policy::{
+    CowMode, CowSessionSummary, SandlockConfig, SandlockRunReport,
+};
 use crate::{Result, error};
 use std::ffi::OsString;
 use std::sync::Arc;
@@ -260,7 +262,9 @@ mod imp {
         rw_paths: &[PathBuf],
     ) -> io::Result<(bool, bool, bool)> {
         if abi < 1 {
-            return Err(io::Error::other("Landlock LSM is unavailable on this kernel"));
+            return Err(io::Error::other(
+                "Landlock LSM is unavailable on this kernel",
+            ));
         }
         if config.require_net_restriction && abi < 4 {
             return Err(io::Error::other(format!(
