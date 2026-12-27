@@ -126,24 +126,24 @@ pub struct EnvRunEvidence {
     pub clear_env: bool,
     pub strict_clear_env: bool,
     pub mask_output: bool,
-    pub stdout_leaked_bytes_before_mask: usize,
-    pub stdout_leaked_bytes_after_mask: usize,
-    pub stderr_leaked_bytes_before_mask: usize,
-    pub stderr_leaked_bytes_after_mask: usize,
+    pub stdout_leaked_bytes_before_mask: Option<usize>,
+    pub stdout_leaked_bytes_after_mask: Option<usize>,
+    pub stderr_leaked_bytes_before_mask: Option<usize>,
+    pub stderr_leaked_bytes_after_mask: Option<usize>,
     pub exit_code: u8,
     pub elapsed_ms: u64,
 }
 
-fn choose_redaction_tag(secrets: &[Vec<u8>]) -> Vec<u8> {
+fn choose_redaction_tag(secrets: &[&[u8]]) -> Vec<u8> {
     let mut tag = REDACTION_TAG.as_bytes().to_vec();
     if secrets
         .iter()
-        .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == s.as_slice()))
+        .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == *s))
     {
         tag = b"***".to_vec();
         if secrets
             .iter()
-            .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == s.as_slice()))
+            .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == *s))
         {
             tag = vec![0x1a];
         }
@@ -154,14 +154,10 @@ fn choose_redaction_tag(secrets: &[Vec<u8>]) -> Vec<u8> {
 fn stream_mask_pipe<R: Read, W: Write>(
     mut reader: R,
     mut writer: W,
-    secrets: &[Vec<u8>],
+    secrets: &[&[u8]],
 ) -> (usize, usize) {
     let tag = choose_redaction_tag(secrets);
-    let mut ordered: Vec<&[u8]> = secrets
-        .iter()
-        .map(Vec::as_slice)
-        .filter(|s| !s.is_empty())
-        .collect();
+    let mut ordered: Vec<&[u8]> = secrets.iter().copied().filter(|s| !s.is_empty()).collect();
     ordered.sort_by_key(|s| std::cmp::Reverse(s.len()));
     let max_secret_len = ordered.first().map(|s| s.len()).unwrap_or(0);
     let keep_tail = max_secret_len.saturating_sub(1);
@@ -220,9 +216,8 @@ fn stream_mask_pipe<R: Read, W: Write>(
 
 #[cfg(test)]
 fn mask_bytes(raw: &[u8], secrets: &[&[u8]]) -> (Vec<u8>, usize, usize) {
-    let owned: Vec<Vec<u8>> = secrets.iter().map(|s| s.to_vec()).collect();
     let mut out = Vec::new();
-    let (before, after) = stream_mask_pipe(raw, &mut out, &owned);
+    let (before, after) = stream_mask_pipe(raw, &mut out, secrets);
     (out, before, after)
 }
 
@@ -370,34 +365,32 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
         let child_stdout = child.stdout.take();
         let child_stderr = child.stderr.take();
-        let owned_secrets: Vec<Vec<u8>> = store
-            .secret_byte_slices()
-            .into_iter()
-            .map(|s| s.to_vec())
-            .collect();
-        let sec_out = owned_secrets.clone();
-        let sec_err = owned_secrets;
-        let out_handle = std::thread::spawn(move || {
-            let Some(reader) = child_stdout else {
-                return (0, 0);
-            };
-            if json_stdout {
-                stream_mask_pipe(reader, io::stderr(), &sec_out)
-            } else {
-                stream_mask_pipe(reader, io::stdout(), &sec_out)
-            }
+        let secret_slices = store.secret_byte_slices();
+        let ((out_b, out_a), (err_b, err_a), status) = std::thread::scope(|s| {
+            let out_handle = s.spawn(|| {
+                let Some(reader) = child_stdout else {
+                    return (0, 0);
+                };
+                if json_stdout {
+                    stream_mask_pipe(reader, io::stderr(), &secret_slices)
+                } else {
+                    stream_mask_pipe(reader, io::stdout(), &secret_slices)
+                }
+            });
+            let err_handle = s.spawn(|| {
+                let Some(reader) = child_stderr else {
+                    return (0, 0);
+                };
+                stream_mask_pipe(reader, io::stderr(), &secret_slices)
+            });
+            let status = child.wait();
+            let out_res = out_handle.join().unwrap_or((0, 0));
+            let err_res = err_handle.join().unwrap_or((0, 0));
+            (out_res, err_res, status)
         });
-        let err_handle = std::thread::spawn(move || {
-            let Some(reader) = child_stderr else {
-                return (0, 0);
-            };
-            stream_mask_pipe(reader, io::stderr(), &sec_err)
-        });
-        let status = child.wait()?;
-        let (out_b, out_a) = out_handle.join().unwrap_or((0, 0));
-        let (err_b, err_a) = err_handle.join().unwrap_or((0, 0));
+        let status = status?;
         let code = status.code().unwrap_or(1).clamp(0, 255) as u8;
-        (code, out_b, out_a, err_b, err_a)
+        (code, Some(out_b), Some(out_a), Some(err_b), Some(err_a))
     } else if json_stdout {
         let out = cmd
             .stdout(Stdio::piped())
@@ -407,11 +400,11 @@ pub fn run(args: &[OsString]) -> Result<u8> {
             let _ = io::stderr().write_all(&out.stdout);
         }
         let code = out.status.code().unwrap_or(1).clamp(0, 255) as u8;
-        (code, 0, 0, 0, 0)
+        (code, None, None, None, None)
     } else {
         let status = cmd.status()?;
         let code = status.code().unwrap_or(1).clamp(0, 255) as u8;
-        (code, 0, 0, 0, 0)
+        (code, None, None, None, None)
     };
 
     let evidence = EnvRunEvidence {
