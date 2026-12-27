@@ -643,12 +643,12 @@ async fn run_command(
         .sum();
     let isolation = match options.backend {
         Backend::Proxy => "not_requested",
-        Backend::Isolated
+        Backend::Isolated | Backend::Sandlock
             if status.is_some_and(|status| status.success()) || !destinations.is_empty() =>
         {
             "applied"
         }
-        Backend::Isolated => "unconfirmed",
+        Backend::Isolated | Backend::Sandlock => "unconfirmed",
     };
     let compare_volume_denial = reason == "volume_limit_exceeded" && options.comparison.ci;
     let comparison = if let Some(session) = comparison {

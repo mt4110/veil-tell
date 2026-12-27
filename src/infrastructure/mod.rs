@@ -7,5 +7,7 @@ pub mod manager_files;
 pub mod pnpm;
 pub mod proxy;
 pub mod pty_bridge;
+pub mod sandlock_cow;
+pub mod sandlock_linux;
 pub mod tls_sni;
 pub mod upstream;

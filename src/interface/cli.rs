@@ -3,8 +3,9 @@ use std::ffi::OsString;
 
 pub const USAGE: &str = "\
 Usage:
-  veil-tell observe [--backend proxy|isolated] [--strict-coverage] [--dns-sensor off|auto|required] [--no-resolve-suspicious] [--deny-sni-mismatch] [--report FILE] [--emit-policy FILE] [--baseline FILE | --baseline-out FILE] [--fail-on-new] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
-  veil-tell restrict --backend proxy|isolated [--strict-coverage] [--dns-sensor off|auto|required] --policy FILE [--fail-on-unknown] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
+  veil-tell observe [--backend proxy|isolated|sandlock] [--strict-coverage] [--dns-sensor off|auto|required] [--no-resolve-suspicious] [--deny-sni-mismatch] [--report FILE] [--emit-policy FILE] [--baseline FILE | --baseline-out FILE] [--fail-on-new] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
+  veil-tell restrict --backend proxy|isolated|sandlock [--strict-coverage] [--dns-sensor off|auto|required] --policy FILE [--fail-on-unknown] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
+  veil-tell sandlock run|bench-lv10|probe-abi [OPTIONS...] -- COMMAND [ARG...]
   veil-tell verify --source DIR --policy FILE --without HOST:443 --report FILE [--timeout-seconds N] -- COMMAND [ARG...]\n\
   veil-tell ci [--baseline FILE] [--dns-sensor off|auto|required] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]\n\
   veil-tell migrate-baseline npm|pnpm|yarn|bun|cargo FILE\n\
@@ -96,7 +97,8 @@ impl Options {
                     options.backend = match args.next().as_deref().and_then(|arg| arg.to_str()) {
                         Some("proxy") => Backend::Proxy,
                         Some("isolated") => Backend::Isolated,
-                        _ => return Err(error("--backend requires proxy or isolated")),
+                        Some("sandlock") => Backend::Sandlock,
+                        _ => return Err(error("--backend requires proxy, isolated, or sandlock")),
                     };
                     backend_selected = true;
                 }

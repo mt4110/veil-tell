@@ -20,6 +20,13 @@ pub enum Mode {
 pub enum Backend {
     Proxy,
     Isolated,
+    Sandlock,
+}
+
+impl Backend {
+    pub fn is_isolated(self) -> bool {
+        matches!(self, Self::Isolated | Self::Sandlock)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
