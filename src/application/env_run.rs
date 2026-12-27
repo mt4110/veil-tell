@@ -75,7 +75,7 @@ impl SecretStore {
         self.entries
             .values()
             .filter_map(|b| std::str::from_utf8(b).ok())
-            .filter(|s| s.len() >= 4)
+            .filter(|s| !s.is_empty())
             .collect()
     }
 }
@@ -289,6 +289,12 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         }
     }
 
+    if from_stdin {
+        cmd.stdin(Stdio::null());
+    } else {
+        cmd.stdin(Stdio::inherit());
+    }
+
     let (exit_code, stdout_before, stdout_after, stderr_before, stderr_after) = if mask_output {
         let out = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).output()?;
         let secrets = store.secret_values();
@@ -296,12 +302,24 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         let (masked_err, err_b, err_a) = mask_stream(&out.stderr, &secrets);
         if !json_stdout && !masked_out.is_empty() {
             let _ = io::stdout().write_all(masked_out.as_bytes());
+        } else if json_stdout && !masked_out.is_empty() {
+            let _ = io::stderr().write_all(masked_out.as_bytes());
         }
         if !masked_err.is_empty() {
             let _ = io::stderr().write_all(masked_err.as_bytes());
         }
         let code = out.status.code().unwrap_or(1).clamp(0, 255) as u8;
         (code, out_b, out_a, err_b, err_a)
+    } else if json_stdout {
+        let out = cmd
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .output()?;
+        if !out.stdout.is_empty() {
+            let _ = io::stderr().write_all(&out.stdout);
+        }
+        let code = out.status.code().unwrap_or(1).clamp(0, 255) as u8;
+        (code, 0, 0, 0, 0)
     } else {
         let status = cmd.status()?;
         let code = status.code().unwrap_or(1).clamp(0, 255) as u8;
