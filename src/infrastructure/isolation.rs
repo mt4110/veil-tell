@@ -222,6 +222,21 @@ pub async fn prepare(
                         .canonicalize()
                         .unwrap_or_else(|_| toolchain.bind_root.clone()),
                 );
+                // Allow active Xcode Developer toolchain/SDKs read-only for `cc`/`xcrun` linking.
+                if let Ok(entries) = std::fs::read_dir("/Applications") {
+                    for entry in entries.flatten() {
+                        let name = entry.file_name();
+                        if let Some(s) = name.to_str()
+                            && s.starts_with("Xcode")
+                            && s.ends_with(".app")
+                        {
+                            let dev_dir = entry.path().join("Contents/Developer");
+                            if dev_dir.is_dir() && !allow_ro.contains(&dev_dir) {
+                                allow_ro.push(dev_dir);
+                            }
+                        }
+                    }
+                }
             }
             if let Some(cache) = config
                 .pnpm_runtime
