@@ -33,6 +33,7 @@ async fn dispatch(args: Vec<OsString>, fixture: Option<FixtureResolver>) -> Resu
         Some("log") => return session::show(&args[1..]),
         Some("summary") => return summary::run(&args[1..]),
         Some("rollup") => return rollup::run(&args[1..]),
+        Some("sandlock") => return crate::application::sandlock::run(&args[1..]).await,
         _ => {}
     }
     if args.as_slice() == ["--version"] || args.as_slice() == ["version"] {

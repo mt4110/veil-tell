@@ -5,4 +5,5 @@ pub mod lockfile;
 pub mod manager;
 pub mod policy;
 pub mod report;
+pub mod sandlock_policy;
 pub mod volume;

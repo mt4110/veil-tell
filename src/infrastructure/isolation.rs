@@ -162,6 +162,34 @@ pub async fn prepare(
         }
         #[cfg(not(target_os = "macos"))]
         return Err(error("the isolated backend is unavailable on this OS"));
+    } else if backend == Backend::Sandlock {
+        #[cfg(target_os = "linux")]
+        {
+            let home = tempfile::tempdir()?;
+            let mut launch = Command::new(&command[0]);
+            launch.args(&command[1..]);
+            restricted_env(&mut launch, home.path());
+            launch.env("VEIL_TELL_ISOLATED", "1");
+            launch.env("VEIL_TELL_SANDLOCK", "1");
+            let mut extra_rw = vec![home.path().to_path_buf()];
+            if let Some(cache) = config.cache {
+                extra_rw.push(cache.to_path_buf());
+            }
+            let mut extra_ro = Vec::new();
+            if let Some(w) = &wrapper {
+                extra_ro.push(w.path().to_path_buf());
+            }
+            crate::infrastructure::sandlock_linux::apply_proxy_sandlock_pre_exec(
+                &mut launch,
+                cwd,
+                port,
+                extra_rw,
+                extra_ro,
+            )?;
+            (launch, Some(home))
+        }
+        #[cfg(not(target_os = "linux"))]
+        return Err(error("the sandlock backend requires Linux"));
     } else {
         let mut launch = Command::new(&command[0]);
         launch.args(&command[1..]);
