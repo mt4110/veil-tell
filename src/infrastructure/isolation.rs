@@ -149,9 +149,9 @@ pub async fn prepare(
             if let Some(toolchain) = config.cargo_runtime {
                 allow_ro.push(
                     toolchain
-                        .bin_dir
+                        .bind_root
                         .canonicalize()
-                        .unwrap_or_else(|_| toolchain.bin_dir.clone()),
+                        .unwrap_or_else(|_| toolchain.bind_root.clone()),
                 );
             }
             if let Some(cache) = config
@@ -159,6 +159,49 @@ pub async fn prepare(
                 .and_then(|runtime| runtime.corepack_cache.as_deref())
             {
                 allow_ro.push(cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf()));
+            }
+            // Allow resolved executable & Node runtime prefixes (e.g., hostedtoolcache/node/.../bin)
+            // without exposing `$HOME` itself.
+            let real_home = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .and_then(|h| h.canonicalize().ok());
+            let mut probe_bins: Vec<OsString> = Vec::new();
+            if let Some(cmd0) = command.first() {
+                probe_bins.push(cmd0.clone());
+            }
+            if node_command || node_attribution {
+                probe_bins.push(OsString::from("node"));
+            }
+            let path_dirs: Vec<PathBuf> = std::env::var_os("PATH")
+                .map(|p| std::env::split_paths(&p).collect())
+                .unwrap_or_default();
+            for bin in probe_bins {
+                let candidate = PathBuf::from(&bin);
+                let resolved = if candidate.is_absolute() || candidate.components().count() > 1 {
+                    candidate.canonicalize().ok()
+                } else {
+                    path_dirs
+                        .iter()
+                        .map(|d| d.join(&candidate))
+                        .find(|p| p.is_file())
+                        .and_then(|p| p.canonicalize().ok())
+                };
+                if let Some(exe_path) = resolved
+                    && let Some(parent) = exe_path.parent()
+                {
+                    let root = if parent.file_name().and_then(|n| n.to_str()) == Some("bin")
+                        && let Some(gp) = parent.parent()
+                        && gp != Path::new("/")
+                        && real_home.as_deref() != Some(gp)
+                    {
+                        gp.to_path_buf()
+                    } else {
+                        parent.to_path_buf()
+                    };
+                    if !allow_ro.contains(&root) {
+                        allow_ro.push(root);
+                    }
+                }
             }
             let mut deny_write: Vec<PathBuf> = outputs
                 .iter()

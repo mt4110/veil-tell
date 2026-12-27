@@ -96,24 +96,29 @@ fn copy_orig_to_staging_strict(
     staging_root: &Path,
     rel: &Path,
 ) -> io::Result<()> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
     let staged = staging_root.join(rel);
     if let Some(parent) = staged.parent() {
         fs::create_dir_all(parent)?;
     }
-    // Open source strictly beneath `orig_fd` with RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS so
-    // pre-existing symlinks in `orig_root` can NEVER be followed by the unsandboxed supervisor.
-    let src_fd = openat2_strict_beneath(orig_fd, rel, libc::O_RDONLY, 0)?;
+    // Open source nonblocking + RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS so neither pre-existing
+    // symlinks nor special files (FIFOs) can escape Landlock or block the supervisor thread.
+    let src_fd = openat2_strict_beneath(orig_fd, rel, libc::O_RDONLY | libc::O_NONBLOCK, 0)?;
     let mut src_file = std::fs::File::from(src_fd);
-    if !src_file.metadata()?.is_file() {
-        return Err(io::Error::from_raw_os_error(libc::ELOOP));
+    let src_meta = src_file.metadata()?;
+    if !src_meta.is_file() {
+        return Err(io::Error::from_raw_os_error(libc::EPERM));
     }
+    let src_mode = src_meta.mode() & 0o777;
     let dst_fd = openat2_strict_beneath(
         staging_fd,
         rel,
         libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC,
-        0o644,
+        src_mode,
     )?;
     let mut dst_file = std::fs::File::from(dst_fd);
+    let _ = dst_file.set_permissions(fs::Permissions::from_mode(src_mode));
     let mut buf = [0u8; 32 * 1024];
     loop {
         let n = src_file.read(&mut buf)?;

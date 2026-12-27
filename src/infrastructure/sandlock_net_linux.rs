@@ -140,7 +140,9 @@ mod imp {
         let c_rel = CString::new(rel.as_os_str().as_bytes())
             .map_err(|_| io::Error::from_raw_os_error(libc::EINVAL))?;
         let effective_flags = (flags | libc::O_CLOEXEC) as u64;
-        let effective_mode = if (flags & (libc::O_CREAT | libc::O_TMPFILE)) != 0 {
+        let needs_mode =
+            (flags & libc::O_CREAT) != 0 || (flags & libc::O_TMPFILE) == libc::O_TMPFILE;
+        let effective_mode = if needs_mode {
             u64::from(if mode == 0 { 0o644 } else { mode & 0o777 })
         } else {
             0
