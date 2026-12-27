@@ -122,6 +122,8 @@ pub async fn prepare(
                  (deny mach-lookup mach-register)\n\
                  (allow network-outbound (remote tcp4 \"localhost:{port}\"))\n"
             );
+            profile
+                .push_str(&crate::infrastructure::seatbelt_macos::default_sensitive_deny_rules());
             for directory in outputs
                 .iter()
                 .filter_map(|output| output.parent())

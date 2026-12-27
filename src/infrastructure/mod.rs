@@ -9,5 +9,6 @@ pub mod proxy;
 pub mod pty_bridge;
 pub mod sandlock_cow;
 pub mod sandlock_linux;
+pub mod seatbelt_macos;
 pub mod tls_sni;
 pub mod upstream;

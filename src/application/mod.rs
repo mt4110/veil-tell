@@ -4,5 +4,6 @@ pub mod agent_profile;
 pub mod rollup;
 pub mod run_output;
 pub mod sandlock;
+pub mod seatbelt;
 pub mod session;
 pub mod verify;
