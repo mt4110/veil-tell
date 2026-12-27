@@ -71,10 +71,10 @@ impl SecretStore {
         Ok(Self { entries })
     }
 
-    fn secret_values(&self) -> Vec<&str> {
+    fn secret_byte_slices(&self) -> Vec<&[u8]> {
         self.entries
             .values()
-            .filter_map(|b| std::str::from_utf8(b).ok())
+            .map(Vec::as_slice)
             .filter(|s| !s.is_empty())
             .collect()
     }
@@ -134,25 +134,47 @@ pub struct EnvRunEvidence {
     pub elapsed_ms: u64,
 }
 
-fn mask_stream(raw: &[u8], secrets: &[&str]) -> (String, usize, usize) {
-    let text = String::from_utf8_lossy(raw).into_owned();
-    let mut leaked_before = 0usize;
-    let mut masked = text;
-    // Redact longest secrets first so overlapping substrings do not leak tails.
-    let mut ordered: Vec<&str> = secrets.to_vec();
-    ordered.sort_by_key(|s| std::cmp::Reverse(s.len()));
-    for secret in ordered {
-        let count = masked.matches(secret).count();
-        if count > 0 {
-            leaked_before = leaked_before.saturating_add(count.saturating_mul(secret.len()));
-            masked = masked.replace(secret, REDACTION_TAG);
+fn mask_bytes(raw: &[u8], secrets: &[&[u8]]) -> (Vec<u8>, usize, usize) {
+    // Choose a redaction tag that cannot contain any injected secret value.
+    let mut tag = REDACTION_TAG.as_bytes().to_vec();
+    if secrets
+        .iter()
+        .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == *s))
+    {
+        tag = b"***".to_vec();
+        if secrets
+            .iter()
+            .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == *s))
+        {
+            tag = vec![0x1a]; // ASCII SUB control placeholder if '*' itself was injected
         }
     }
-    let leaked_after: usize = secrets
+    let mut ordered: Vec<&[u8]> = secrets.iter().copied().filter(|s| !s.is_empty()).collect();
+    ordered.sort_by_key(|s| std::cmp::Reverse(s.len()));
+
+    let mut out = Vec::with_capacity(raw.len());
+    let mut leaked_before = 0usize;
+    let mut i = 0usize;
+    while i < raw.len() {
+        if let Some(matched) = ordered.iter().find(|s| raw[i..].starts_with(s)) {
+            leaked_before = leaked_before.saturating_add(matched.len());
+            out.extend_from_slice(&tag);
+            i += matched.len();
+        } else {
+            out.push(raw[i]);
+            i += 1;
+        }
+    }
+    let leaked_after: usize = ordered
         .iter()
-        .map(|s| masked.matches(s).count().saturating_mul(s.len()))
+        .map(|s| {
+            out.windows(s.len())
+                .filter(|w| *w == *s)
+                .count()
+                .saturating_mul(s.len())
+        })
         .sum();
-    (masked, leaked_before, leaked_after)
+    (out, leaked_before, leaked_after)
 }
 
 fn read_bounded(path: &Path) -> Result<Vec<u8>> {
@@ -297,16 +319,16 @@ pub fn run(args: &[OsString]) -> Result<u8> {
 
     let (exit_code, stdout_before, stdout_after, stderr_before, stderr_after) = if mask_output {
         let out = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).output()?;
-        let secrets = store.secret_values();
-        let (masked_out, out_b, out_a) = mask_stream(&out.stdout, &secrets);
-        let (masked_err, err_b, err_a) = mask_stream(&out.stderr, &secrets);
+        let secrets = store.secret_byte_slices();
+        let (masked_out, out_b, out_a) = mask_bytes(&out.stdout, &secrets);
+        let (masked_err, err_b, err_a) = mask_bytes(&out.stderr, &secrets);
         if !json_stdout && !masked_out.is_empty() {
-            let _ = io::stdout().write_all(masked_out.as_bytes());
+            let _ = io::stdout().write_all(&masked_out);
         } else if json_stdout && !masked_out.is_empty() {
-            let _ = io::stderr().write_all(masked_out.as_bytes());
+            let _ = io::stderr().write_all(&masked_out);
         }
         if !masked_err.is_empty() {
-            let _ = io::stderr().write_all(masked_err.as_bytes());
+            let _ = io::stderr().write_all(&masked_err);
         }
         let code = out.status.code().unwrap_or(1).clamp(0, 255) as u8;
         (code, out_b, out_a, err_b, err_a)
@@ -369,12 +391,12 @@ mod tests {
         let store =
             SecretStore::parse(b"# comment\nexport API_TOKEN=\"veil_secret_987654\"\n").unwrap();
         assert_eq!(store.entries.len(), 1);
-        let secrets = store.secret_values();
-        let (masked, before, after) = mask_stream(b"leak=veil_secret_987654\n", &secrets);
+        let secrets = store.secret_byte_slices();
+        let (masked, before, after) = mask_bytes(b"leak=veil_secret_987654\n\xff", &secrets);
         assert_eq!(before, "veil_secret_987654".len());
         assert_eq!(after, 0);
-        assert!(!masked.contains("veil_secret_987654"));
-        assert!(masked.contains(REDACTION_TAG));
+        assert!(!masked.windows(18).any(|w| w == b"veil_secret_987654"));
+        assert!(masked.ends_with(&[b'\n', 0xff]));
     }
 
     #[test]
