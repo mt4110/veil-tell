@@ -55,6 +55,13 @@ pub struct SandlockConfig {
     pub require_net_restriction: bool,
     /// Require Landlock ABI >= 6 (IPC/signal scoping) when supported.
     pub enable_ipc_scope: bool,
+    /// Zero-IP mode (`C-2`): seccomp blocks ALL non-`AF_UNIX` sockets (`AF_INET`/`AF_INET6`/
+    /// UDP/QUIC/IMDS/raw) so the sandboxed process can only talk to the proxy via `AF_UNIX`.
+    #[serde(default)]
+    pub zero_ip_mode: bool,
+    /// Optional local `AF_UNIX` proxy bridge socket exposed in Landlock RW under `zero_ip_mode`.
+    #[serde(default)]
+    pub unix_proxy_socket: Option<PathBuf>,
     /// Optional wall-clock timeout in seconds.
     pub timeout_secs: Option<u64>,
 }
@@ -71,6 +78,8 @@ impl SandlockConfig {
             denied_read_paths: Vec::new(),
             require_net_restriction: true,
             enable_ipc_scope: true,
+            zero_ip_mode: false,
+            unix_proxy_socket: None,
             timeout_secs: Some(30),
         }
     }
@@ -119,6 +128,10 @@ pub struct SandlockRunReport {
     pub landlock_net_applied: bool,
     pub landlock_scope_applied: bool,
     pub seccomp_static_blocked_count: usize,
+    #[serde(default)]
+    pub seccomp_zero_ip_applied: bool,
+    #[serde(default)]
+    pub seccomp_udp_raw_blocked: bool,
     pub startup_overhead_us: u64,
     pub exit_code: i32,
     pub killed_by_policy: bool,

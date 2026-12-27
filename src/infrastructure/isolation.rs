@@ -116,15 +116,206 @@ pub async fn prepare(
                 .project_home
                 .or_else(|| home.as_ref().map(|dir| dir.path()))
                 .unwrap();
-            // Named Mach and XPC services can perform network I/O outside the sandbox.
-            let mut profile = format!(
-                "(version 1)\n(allow default)\n(deny network*)\n\
-                 (deny mach-lookup mach-register)\n\
-                 (allow network-outbound (remote tcp4 \"localhost:{port}\"))\n"
-            );
-            profile
-                .push_str(&crate::infrastructure::seatbelt_macos::default_sensitive_deny_rules());
-            for directory in outputs
+            let home_canon = home_path
+                .canonicalize()
+                .unwrap_or_else(|_| home_path.to_path_buf());
+            let mut allow_rw = vec![home_canon];
+            if let Ok(cwd) = std::env::current_dir() {
+                allow_rw.push(cwd.canonicalize().unwrap_or(cwd));
+            }
+            if let Ok(tmp) = std::env::temp_dir().canonicalize() {
+                allow_rw.push(tmp);
+            }
+            let private_tmp = PathBuf::from("/private/tmp");
+            if private_tmp.is_dir() && !allow_rw.contains(&private_tmp) {
+                allow_rw.push(private_tmp);
+            }
+            if let Some(cache) = config.cache {
+                let cache_canon = cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf());
+                if !allow_rw.contains(&cache_canon) {
+                    allow_rw.push(cache_canon);
+                }
+            }
+            let mut allow_ro = Vec::new();
+            let real_home = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .and_then(|h| h.canonicalize().ok());
+            // Allow read-only access to explicit absolute paths passed on the command line (e.g.
+            // `--cafile=/path/to/ca.pem`) or in passthrough TLS/cache env vars, excluding `$HOME`.
+            for arg in command.iter().skip(1) {
+                if let Some(s) = arg.to_str() {
+                    let candidate = s.split_once('=').map_or(s, |(_, rhs)| rhs);
+                    let p = Path::new(candidate);
+                    if p.is_absolute()
+                        && p.exists()
+                        && let Ok(canon) = p.canonicalize()
+                    {
+                        let target = if canon.is_file() {
+                            canon.parent().map(Path::to_path_buf).unwrap_or(canon)
+                        } else {
+                            canon
+                        };
+                        if target != Path::new("/")
+                            && real_home.as_deref() != Some(target.as_path())
+                            && !allow_ro.contains(&target)
+                        {
+                            allow_ro.push(target);
+                        }
+                    }
+                }
+            }
+            for (k, v) in config.passthrough_env {
+                if matches!(
+                    k.as_str(),
+                    "TMPDIR"
+                        | "XDG_CACHE_HOME"
+                        | "NPM_CONFIG_CACHE"
+                        | "CARGO_HOME"
+                        | "RUSTUP_HOME"
+                        | "NODE_EXTRA_CA_CERTS"
+                        | "SSL_CERT_FILE"
+                ) {
+                    let p = Path::new(v);
+                    if p.is_absolute()
+                        && p.exists()
+                        && let Ok(canon) = p.canonicalize()
+                    {
+                        let target = if canon.is_file() {
+                            canon.parent().map(Path::to_path_buf).unwrap_or(canon)
+                        } else {
+                            canon
+                        };
+                        if target != Path::new("/")
+                            && real_home.as_deref() != Some(target.as_path())
+                        {
+                            if matches!(
+                                k.as_str(),
+                                "TMPDIR" | "XDG_CACHE_HOME" | "NPM_CONFIG_CACHE" | "CARGO_HOME"
+                            ) {
+                                if !allow_rw.contains(&target) {
+                                    allow_rw.push(target);
+                                }
+                            } else if !allow_ro.contains(&target) {
+                                allow_ro.push(target);
+                            }
+                        }
+                    }
+                }
+            }
+            if let Ok(exe) = std::env::current_exe()
+                && let Some(parent) = exe.parent()
+            {
+                allow_ro.push(
+                    parent
+                        .canonicalize()
+                        .unwrap_or_else(|_| parent.to_path_buf()),
+                );
+            }
+            if let Some(dir) = wrapper.as_ref().map(|d| d.path()) {
+                allow_ro.push(dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf()));
+            }
+            if let Some(shim_dir) = config.shim_dir {
+                allow_ro.push(
+                    shim_dir
+                        .canonicalize()
+                        .unwrap_or_else(|_| shim_dir.to_path_buf()),
+                );
+            }
+            if let Some(toolchain) = config.cargo_runtime {
+                allow_ro.push(
+                    toolchain
+                        .bind_root
+                        .canonicalize()
+                        .unwrap_or_else(|_| toolchain.bind_root.clone()),
+                );
+            }
+            // Allow installed Xcode.app bundles and system Xcode license plist read-only
+            // for `cc`/`xcrun`/`xcodebuild` linking under `(deny default)` (no user secrets).
+            for xcode_meta in [
+                Path::new("/Library/Preferences/com.apple.dt.Xcode.plist"),
+                Path::new("/private/var/db/xcode_select_link"),
+            ] {
+                if xcode_meta.exists() {
+                    let p = xcode_meta.to_path_buf();
+                    if !allow_ro.contains(&p) {
+                        allow_ro.push(p);
+                    }
+                }
+            }
+            if let Ok(entries) = std::fs::read_dir("/Applications") {
+                for entry in entries.flatten() {
+                    let name = entry.file_name();
+                    if let Some(s) = name.to_str()
+                        && s.starts_with("Xcode")
+                        && s.ends_with(".app")
+                    {
+                        let app_dir = entry.path();
+                        if app_dir.is_dir() && !allow_ro.contains(&app_dir) {
+                            allow_ro.push(app_dir);
+                        }
+                    }
+                }
+            }
+            if let Some(cache) = config
+                .pnpm_runtime
+                .and_then(|runtime| runtime.corepack_cache.as_deref())
+            {
+                allow_ro.push(cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf()));
+            }
+            // Allow resolved executable, pnpm launcher, and Node runtime prefixes (e.g.,
+            // hostedtoolcache/node/.../bin or ~/.nvm/versions/node/...) independently of
+            // attribution flags, without ever exposing `$HOME` itself.
+            let push_prefix = |exe: &Path, allow_ro: &mut Vec<PathBuf>| {
+                if let Some(raw_parent) = exe.parent() {
+                    let parent = raw_parent
+                        .canonicalize()
+                        .unwrap_or_else(|_| raw_parent.to_path_buf());
+                    let root = if parent.file_name().and_then(|n| n.to_str()) == Some("bin")
+                        && let Some(gp) = parent.parent()
+                        && gp != Path::new("/")
+                        && real_home.as_deref() != Some(gp)
+                    {
+                        gp.to_path_buf()
+                    } else {
+                        parent
+                    };
+                    if root != Path::new("/")
+                        && real_home.as_deref() != Some(root.as_path())
+                        && !allow_ro.contains(&root)
+                    {
+                        allow_ro.push(root);
+                    }
+                }
+            };
+            let mut probe_bins: Vec<OsString> = Vec::new();
+            if let Some(cmd0) = command.first() {
+                probe_bins.push(cmd0.clone());
+            }
+            if let Some(runtime) = config.pnpm_runtime {
+                probe_bins.push(runtime.path_entry.clone().into_os_string());
+            }
+            probe_bins.push(OsString::from("node"));
+            let path_dirs: Vec<PathBuf> = std::env::var_os("PATH")
+                .map(|p| std::env::split_paths(&p).collect())
+                .unwrap_or_default();
+            for bin in probe_bins {
+                let candidate = PathBuf::from(&bin);
+                let found = if candidate.is_absolute() || candidate.components().count() > 1 {
+                    candidate.exists().then_some(candidate)
+                } else {
+                    path_dirs
+                        .iter()
+                        .map(|d| d.join(&candidate))
+                        .find(|p| p.is_file())
+                };
+                if let Some(entry_path) = found {
+                    push_prefix(&entry_path, &mut allow_ro);
+                    if let Ok(canon) = entry_path.canonicalize() {
+                        push_prefix(&canon, &mut allow_ro);
+                    }
+                }
+            }
+            let mut deny_write: Vec<PathBuf> = outputs
                 .iter()
                 .filter_map(|output| output.parent())
                 .chain(protected_dirs.iter().copied())
@@ -134,15 +325,31 @@ pub async fn prepare(
                         .pnpm_runtime
                         .and_then(|runtime| runtime.corepack_cache.as_deref()),
                 )
-            {
-                let path = directory
-                    .to_str()
-                    .ok_or_else(|| error("output directory must be UTF-8"))?;
-                profile.push_str(&format!(
-                    "(deny file-write* (subpath {}))\n",
-                    serde_json::to_string(path)?
-                ));
+                .map(|d| d.canonicalize().unwrap_or_else(|_| d.to_path_buf()))
+                .collect();
+            if let Ok(cwd) = std::env::current_dir() {
+                let git_hooks = cwd.join(".git/hooks");
+                if git_hooks.exists() {
+                    deny_write.push(git_hooks.canonicalize().unwrap_or(git_hooks));
+                }
             }
+            let deny_read_write = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .map(|h| {
+                    crate::infrastructure::seatbelt_macos::default_sensitive_paths_for_home(&h)
+                })
+                .unwrap_or_default();
+            // Default-deny (`(deny default)`) Seatbelt whitelist with explicit Mach/network/sensitive denials.
+            let profile = crate::infrastructure::seatbelt_macos::render_strict_sbpl_profile(
+                &crate::infrastructure::seatbelt_macos::SeatbeltPolicy {
+                    proxy_port: port,
+                    allow_read_paths: allow_ro,
+                    allow_rw_paths: allow_rw,
+                    deny_read_write_paths: deny_read_write,
+                    deny_write_paths: deny_write,
+                    deny_mach_ipc: true,
+                },
+            )?;
             let mut launch = Command::new("/usr/bin/sandbox-exec");
             launch.args(["-p", &profile]).args(command);
             copy_home_entries(config.extra_home_copies, home_path)?;
