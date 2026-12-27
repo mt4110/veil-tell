@@ -228,18 +228,30 @@ pub async fn prepare(
                         .canonicalize()
                         .unwrap_or_else(|_| toolchain.bind_root.clone()),
                 );
-                // Allow installed Xcode.app bundles read-only for `cc`/`xcrun`/`xcodebuild` linking.
-                if let Ok(entries) = std::fs::read_dir("/Applications") {
-                    for entry in entries.flatten() {
-                        let name = entry.file_name();
-                        if let Some(s) = name.to_str()
-                            && s.starts_with("Xcode")
-                            && s.ends_with(".app")
-                        {
-                            let app_dir = entry.path();
-                            if app_dir.is_dir() && !allow_ro.contains(&app_dir) {
-                                allow_ro.push(app_dir);
-                            }
+            }
+            // Allow installed Xcode.app bundles and system Xcode license plist read-only
+            // for `cc`/`xcrun`/`xcodebuild` linking under `(deny default)` (no user secrets).
+            for xcode_meta in [
+                Path::new("/Library/Preferences/com.apple.dt.Xcode.plist"),
+                Path::new("/private/var/db/xcode_select_link"),
+            ] {
+                if xcode_meta.exists() {
+                    let p = xcode_meta.to_path_buf();
+                    if !allow_ro.contains(&p) {
+                        allow_ro.push(p);
+                    }
+                }
+            }
+            if let Ok(entries) = std::fs::read_dir("/Applications") {
+                for entry in entries.flatten() {
+                    let name = entry.file_name();
+                    if let Some(s) = name.to_str()
+                        && s.starts_with("Xcode")
+                        && s.ends_with(".app")
+                    {
+                        let app_dir = entry.path();
+                        if app_dir.is_dir() && !allow_ro.contains(&app_dir) {
+                            allow_ro.push(app_dir);
                         }
                     }
                 }
@@ -251,52 +263,13 @@ pub async fn prepare(
                 allow_ro.push(cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf()));
             }
             // Allow resolved executable, pnpm launcher, and Node runtime prefixes (e.g.,
-            // hostedtoolcache/node/.../bin or ~/.nvm/versions/node/...) without exposing `$HOME`.
-            let mut probe_bins: Vec<OsString> = Vec::new();
-            if let Some(cmd0) = command.first() {
-                probe_bins.push(cmd0.clone());
-            }
-            if let Some(runtime) = config.pnpm_runtime {
-                probe_bins.push(runtime.path_entry.clone().into_os_string());
-                if let Some(parent) = runtime.path_entry.parent() {
-                    let link_root = if parent.file_name().and_then(|n| n.to_str()) == Some("bin")
-                        && let Some(gp) = parent.parent()
-                        && gp != Path::new("/")
-                        && real_home.as_deref() != Some(gp)
-                    {
-                        gp.to_path_buf()
-                    } else {
-                        parent.to_path_buf()
-                    };
-                    if link_root != Path::new("/")
-                        && real_home.as_deref() != Some(link_root.as_path())
-                        && !allow_ro.contains(&link_root)
-                    {
-                        allow_ro.push(link_root);
-                    }
-                }
-                probe_bins.push(OsString::from("node"));
-            }
-            if node_command || node_attribution {
-                probe_bins.push(OsString::from("node"));
-            }
-            let path_dirs: Vec<PathBuf> = std::env::var_os("PATH")
-                .map(|p| std::env::split_paths(&p).collect())
-                .unwrap_or_default();
-            for bin in probe_bins {
-                let candidate = PathBuf::from(&bin);
-                let resolved = if candidate.is_absolute() || candidate.components().count() > 1 {
-                    candidate.canonicalize().ok()
-                } else {
-                    path_dirs
-                        .iter()
-                        .map(|d| d.join(&candidate))
-                        .find(|p| p.is_file())
-                        .and_then(|p| p.canonicalize().ok())
-                };
-                if let Some(exe_path) = resolved
-                    && let Some(parent) = exe_path.parent()
-                {
+            // hostedtoolcache/node/.../bin or ~/.nvm/versions/node/...) independently of
+            // attribution flags, without ever exposing `$HOME` itself.
+            let push_prefix = |exe: &Path, allow_ro: &mut Vec<PathBuf>| {
+                if let Some(raw_parent) = exe.parent() {
+                    let parent = raw_parent
+                        .canonicalize()
+                        .unwrap_or_else(|_| raw_parent.to_path_buf());
                     let root = if parent.file_name().and_then(|n| n.to_str()) == Some("bin")
                         && let Some(gp) = parent.parent()
                         && gp != Path::new("/")
@@ -304,10 +277,41 @@ pub async fn prepare(
                     {
                         gp.to_path_buf()
                     } else {
-                        parent.to_path_buf()
+                        parent
                     };
-                    if !allow_ro.contains(&root) {
+                    if root != Path::new("/")
+                        && real_home.as_deref() != Some(root.as_path())
+                        && !allow_ro.contains(&root)
+                    {
                         allow_ro.push(root);
+                    }
+                }
+            };
+            let mut probe_bins: Vec<OsString> = Vec::new();
+            if let Some(cmd0) = command.first() {
+                probe_bins.push(cmd0.clone());
+            }
+            if let Some(runtime) = config.pnpm_runtime {
+                probe_bins.push(runtime.path_entry.clone().into_os_string());
+            }
+            probe_bins.push(OsString::from("node"));
+            let path_dirs: Vec<PathBuf> = std::env::var_os("PATH")
+                .map(|p| std::env::split_paths(&p).collect())
+                .unwrap_or_default();
+            for bin in probe_bins {
+                let candidate = PathBuf::from(&bin);
+                let found = if candidate.is_absolute() || candidate.components().count() > 1 {
+                    candidate.exists().then_some(candidate)
+                } else {
+                    path_dirs
+                        .iter()
+                        .map(|d| d.join(&candidate))
+                        .find(|p| p.is_file())
+                };
+                if let Some(entry_path) = found {
+                    push_prefix(&entry_path, &mut allow_ro);
+                    if let Ok(canon) = entry_path.canonicalize() {
+                        push_prefix(&canon, &mut allow_ro);
                     }
                 }
             }
