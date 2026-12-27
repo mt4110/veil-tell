@@ -24,6 +24,7 @@ mod imp {
         finalize_cow_session,
         linux_supervisor::{CowState, run_cow_loop},
     };
+    use crate::infrastructure::sandlock_net_linux::append_socket_and_openat2_rules;
     use std::ffi::CString;
     use std::io;
     use std::mem;
@@ -338,14 +339,14 @@ mod imp {
         libc::sock_filter { code, jt, jf, k }
     }
 
-    fn build_seccomp_prog(enable_cow_notify: bool) -> Vec<libc::sock_filter> {
+    fn build_seccomp_prog(enable_cow_notify: bool, zero_ip_mode: bool) -> Vec<libc::sock_filter> {
         let blocked = static_blocked_syscalls();
         let notify = if enable_cow_notify {
             cow_notify_syscalls()
         } else {
             Vec::new()
         };
-        let mut prog = Vec::with_capacity(blocked.len() * 2 + notify.len() * 2 + 8);
+        let mut prog = Vec::with_capacity(blocked.len() * 2 + notify.len() * 2 + 28);
         // 0: load seccomp_data.arch (offset 4)
         prog.push(bpf_inst(
             (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16,
@@ -374,6 +375,8 @@ mod imp {
             0,
             0,
         ));
+        // Harden sockets (zero-IP or UDP/RAW/AF_PACKET denial) and trap openat2 -> ENOSYS.
+        append_socket_and_openat2_rules(&mut prog, zero_ip_mode, enable_cow_notify);
         for &(_, nr) in blocked {
             prog.push(bpf_inst(
                 (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16,
@@ -411,11 +414,11 @@ mod imp {
         prog
     }
 
-    fn install_seccomp(enable_cow_notify: bool) -> io::Result<Option<OwnedFd>> {
+    fn install_seccomp(enable_cow_notify: bool, zero_ip_mode: bool) -> io::Result<Option<OwnedFd>> {
         if unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) } != 0 {
             return Err(io::Error::last_os_error());
         }
-        let mut prog = build_seccomp_prog(enable_cow_notify);
+        let mut prog = build_seccomp_prog(enable_cow_notify, zero_ip_mode);
         let fprog = libc::sock_fprog {
             len: prog.len() as u16,
             filter: prog.as_mut_ptr(),
@@ -547,6 +550,12 @@ mod imp {
             rw.push(config.cwd.clone());
         }
         rw.extend(config.extra_rw_paths.iter().cloned());
+        if let Some(uds) = &config.unix_proxy_socket {
+            rw.push(uds.clone());
+            if let Some(parent) = uds.parent() {
+                ro.push(parent.to_path_buf());
+            }
+        }
         rw.push(PathBuf::from("/dev/null"));
         (ro, rw)
     }
@@ -656,7 +665,7 @@ mod imp {
                 // Isolate child into its own process group so kill-switch terminates descendants cleanly.
                 let _ = libc::setpgid(0, 0);
                 let _ = apply_landlock(abi, &cfg_for_child, &ro_for_child, &rw_for_child)?;
-                let maybe_notif = install_seccomp(cow_active)?;
+                let maybe_notif = install_seccomp(cow_active, cfg_for_child.zero_ip_mode)?;
                 if let (Some(notif_fd), Some(sock)) = (maybe_notif, child_sock_raw) {
                     send_fd_over_socket(sock, notif_fd.as_raw_fd())?;
                     // Wait for supervisor thread ack so loop is active before execve runs.
@@ -764,6 +773,8 @@ mod imp {
             landlock_net_applied: abi >= 4,
             landlock_scope_applied: effective_cfg.enable_ipc_scope && abi >= 6,
             seccomp_static_blocked_count: static_blocked_syscalls().len(),
+            seccomp_zero_ip_applied: effective_cfg.zero_ip_mode,
+            seccomp_udp_raw_blocked: true,
             startup_overhead_us,
             exit_code,
             killed_by_policy,
@@ -795,7 +806,7 @@ mod imp {
         unsafe {
             cmd.pre_exec(move || {
                 let _ = apply_landlock(abi, &cfg, &ro_paths, &rw_paths)?;
-                let _ = install_seccomp(false)?;
+                let _ = install_seccomp(false, cfg.zero_ip_mode)?;
                 Ok(())
             });
         }

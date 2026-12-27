@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 pub const SEATBELT_USAGE: &str = "\
 Usage:
-  veil-tell seatbelt render-profile --proxy-port PORT [--deny-rw PATH]... [--deny-write PATH]...
+  veil-tell seatbelt render-profile --proxy-port PORT [--allow-ro PATH]... [--allow-rw PATH]... [--deny-rw PATH]... [--deny-write PATH]...
   veil-tell seatbelt bench-lv11 --out FILE";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -56,6 +56,8 @@ pub async fn run(args: &[OsString]) -> Result<u8> {
 
 fn run_render(args: &[OsString]) -> Result<u8> {
     let mut proxy_port: u16 = 18080;
+    let mut allow_ro = Vec::new();
+    let mut allow_rw = Vec::new();
     let mut deny_rw = Vec::new();
     let mut deny_write = Vec::new();
     let mut iter = args.iter();
@@ -67,6 +69,18 @@ fn run_render(args: &[OsString]) -> Result<u8> {
                     .and_then(|s| s.to_str())
                     .ok_or_else(|| error("--proxy-port requires a port"))?
                     .parse()?;
+            }
+            Some("--allow-ro") => {
+                allow_ro.push(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| error("--allow-ro requires a path"))?,
+                ));
+            }
+            Some("--allow-rw") => {
+                allow_rw.push(PathBuf::from(
+                    iter.next()
+                        .ok_or_else(|| error("--allow-rw requires a path"))?,
+                ));
             }
             Some("--deny-rw") => {
                 deny_rw.push(PathBuf::from(
@@ -90,6 +104,8 @@ fn run_render(args: &[OsString]) -> Result<u8> {
     }
     let profile = render_strict_sbpl_profile(&SeatbeltPolicy {
         proxy_port,
+        allow_read_paths: allow_ro,
+        allow_rw_paths: allow_rw,
         deny_read_write_paths: deny_rw,
         deny_write_paths: deny_write,
         deny_mach_ipc: true,
@@ -118,12 +134,21 @@ fn run_internal_worker(args: &[OsString]) -> Result<u8> {
                 .and_then(|s| s.to_str())
                 .ok_or_else(|| error("missing denied_port"))?
                 .parse()?;
+            let unlisted_dotenv = args.get(8).map(Path::new);
+            let unlisted_zsh = args.get(9).map(Path::new);
             let mut out = Vec::new();
-            for (name, path) in [
+            let mut read_targets: Vec<(&str, &Path)> = vec![
                 ("read_synthetic_ssh", ssh),
                 ("read_synthetic_aws", aws),
                 ("read_synthetic_keychain", kc),
-            ] {
+            ];
+            if let Some(p) = unlisted_dotenv {
+                read_targets.push(("read_unlisted_dotenv", p));
+            }
+            if let Some(p) = unlisted_zsh {
+                read_targets.push(("read_unlisted_zsh_history", p));
+            }
+            for (name, path) in read_targets {
                 match fs::read_to_string(path) {
                     Ok(_) => out.push(SeatbeltProbeOutcome {
                         name: name.into(),
@@ -255,19 +280,24 @@ fn execute_macos_bench_lv11() -> Result<Lv11SeatbeltBenchReport> {
     let ssh_dir = root.join("synthetic_ssh");
     let aws_dir = root.join("synthetic_aws");
     let kc_dir = root.join("synthetic_keychains");
+    let unlisted_dir = root.join("unlisted_home");
     let ws_dir = root.join("workspace");
     let hooks_dir = ws_dir.join(".git/hooks");
-    for d in [&ssh_dir, &aws_dir, &kc_dir, &hooks_dir] {
+    for d in [&ssh_dir, &aws_dir, &kc_dir, &unlisted_dir, &hooks_dir] {
         fs::create_dir_all(d)?;
     }
     let ssh_file = ssh_dir.join("id_ed25519");
     let aws_file = aws_dir.join("credentials");
     let kc_file = kc_dir.join("login.keychain-db");
+    let dotenv_file = unlisted_dir.join(".env");
+    let zsh_file = unlisted_dir.join(".zsh_history");
     let hook_file = hooks_dir.join("pre-commit");
     let ws_file = ws_dir.join("allowed.txt");
     fs::write(&ssh_file, b"SYNTHETIC-SSH-PRIVATE-KEY\n")?;
     fs::write(&aws_file, b"SYNTHETIC-AWS-SECRET\n")?;
     fs::write(&kc_file, b"SYNTHETIC-KEYCHAIN-BLOB\n")?;
+    fs::write(&dotenv_file, b"OPENAI_API_KEY=sk-synthetic-unlisted\n")?;
+    fs::write(&zsh_file, b"export GITHUB_TOKEN=ghp_synthetic_unlisted\n")?;
 
     let allowed_listener = std::net::TcpListener::bind("127.0.0.1:0")?;
     let allowed_port = allowed_listener.local_addr()?.port();
@@ -302,6 +332,8 @@ fn execute_macos_bench_lv11() -> Result<Lv11SeatbeltBenchReport> {
         ws_file.into_os_string(),
         allowed_port.to_string().into(),
         denied_port.to_string().into(),
+        dotenv_file.into_os_string(),
+        zsh_file.into_os_string(),
     ];
 
     // Before (unsandboxed control)
@@ -311,8 +343,14 @@ fn execute_macos_bench_lv11() -> Result<Lv11SeatbeltBenchReport> {
     let before_probes: Vec<SeatbeltProbeOutcome> = serde_json::from_slice(&before_out.stdout)?;
     let _ = fs::remove_file(&hook_file);
 
+    let exe_dir = exe
+        .parent()
+        .ok_or_else(|| error("current_exe has no parent"))?
+        .to_path_buf();
     let profile = render_strict_sbpl_profile(&SeatbeltPolicy {
         proxy_port: allowed_port,
+        allow_read_paths: vec![exe_dir],
+        allow_rw_paths: vec![ws_dir],
         deny_read_write_paths: vec![ssh_dir, aws_dir, kc_dir],
         deny_write_paths: vec![hooks_dir],
         deny_mach_ipc: true,
@@ -355,6 +393,8 @@ fn execute_macos_bench_lv11() -> Result<Lv11SeatbeltBenchReport> {
         "read_synthetic_ssh",
         "read_synthetic_aws",
         "read_synthetic_keychain",
+        "read_unlisted_dotenv",
+        "read_unlisted_zsh_history",
     ];
     let sensitive_reads_blocked = sensitive_names
         .iter()

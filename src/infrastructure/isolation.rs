@@ -116,15 +116,51 @@ pub async fn prepare(
                 .project_home
                 .or_else(|| home.as_ref().map(|dir| dir.path()))
                 .unwrap();
-            // Named Mach and XPC services can perform network I/O outside the sandbox.
-            let mut profile = format!(
-                "(version 1)\n(allow default)\n(deny network*)\n\
-                 (deny mach-lookup mach-register)\n\
-                 (allow network-outbound (remote tcp4 \"localhost:{port}\"))\n"
-            );
-            profile
-                .push_str(&crate::infrastructure::seatbelt_macos::default_sensitive_deny_rules());
-            for directory in outputs
+            let home_canon = home_path
+                .canonicalize()
+                .unwrap_or_else(|_| home_path.to_path_buf());
+            let mut allow_rw = vec![home_canon];
+            if let Ok(cwd) = std::env::current_dir() {
+                allow_rw.push(cwd.canonicalize().unwrap_or(cwd));
+            }
+            if let Ok(tmp) = std::env::temp_dir().canonicalize() {
+                allow_rw.push(tmp);
+            }
+            let mut allow_ro = Vec::new();
+            if let Ok(exe) = std::env::current_exe()
+                && let Some(parent) = exe.parent()
+            {
+                allow_ro.push(
+                    parent
+                        .canonicalize()
+                        .unwrap_or_else(|_| parent.to_path_buf()),
+                );
+            }
+            if let Some(dir) = wrapper.as_ref().map(|d| d.path()) {
+                allow_ro.push(dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf()));
+            }
+            if let Some(shim_dir) = config.shim_dir {
+                allow_ro.push(
+                    shim_dir
+                        .canonicalize()
+                        .unwrap_or_else(|_| shim_dir.to_path_buf()),
+                );
+            }
+            if let Some(toolchain) = config.cargo_runtime {
+                allow_ro.push(
+                    toolchain
+                        .bin_dir
+                        .canonicalize()
+                        .unwrap_or_else(|_| toolchain.bin_dir.clone()),
+                );
+            }
+            if let Some(cache) = config
+                .pnpm_runtime
+                .and_then(|runtime| runtime.corepack_cache.as_deref())
+            {
+                allow_ro.push(cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf()));
+            }
+            let mut deny_write: Vec<PathBuf> = outputs
                 .iter()
                 .filter_map(|output| output.parent())
                 .chain(protected_dirs.iter().copied())
@@ -134,15 +170,31 @@ pub async fn prepare(
                         .pnpm_runtime
                         .and_then(|runtime| runtime.corepack_cache.as_deref()),
                 )
-            {
-                let path = directory
-                    .to_str()
-                    .ok_or_else(|| error("output directory must be UTF-8"))?;
-                profile.push_str(&format!(
-                    "(deny file-write* (subpath {}))\n",
-                    serde_json::to_string(path)?
-                ));
+                .map(|d| d.canonicalize().unwrap_or_else(|_| d.to_path_buf()))
+                .collect();
+            if let Ok(cwd) = std::env::current_dir() {
+                let git_hooks = cwd.join(".git/hooks");
+                if git_hooks.exists() {
+                    deny_write.push(git_hooks.canonicalize().unwrap_or(git_hooks));
+                }
             }
+            let deny_read_write = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .map(|h| {
+                    crate::infrastructure::seatbelt_macos::default_sensitive_paths_for_home(&h)
+                })
+                .unwrap_or_default();
+            // Default-deny (`(deny default)`) Seatbelt whitelist with explicit Mach/network/sensitive denials.
+            let profile = crate::infrastructure::seatbelt_macos::render_strict_sbpl_profile(
+                &crate::infrastructure::seatbelt_macos::SeatbeltPolicy {
+                    proxy_port: port,
+                    allow_read_paths: allow_ro,
+                    allow_rw_paths: allow_rw,
+                    deny_read_write_paths: deny_read_write,
+                    deny_write_paths: deny_write,
+                    deny_mach_ipc: true,
+                },
+            )?;
             let mut launch = Command::new("/usr/bin/sandbox-exec");
             launch.args(["-p", &profile]).args(command);
             copy_home_entries(config.extra_home_copies, home_path)?;

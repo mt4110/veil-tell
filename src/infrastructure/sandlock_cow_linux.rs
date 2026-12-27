@@ -1,7 +1,11 @@
 //! Linux `seccomp-unotify` + `SECCOMP_IOCTL_NOTIF_ADDFD` COW supervisor loop.
 
 use super::*;
+use crate::infrastructure::sandlock_net_linux::{
+    is_protected_git_hooks_rel, open_pinned_dir, openat2_strict_beneath,
+};
 use std::ffi::CString;
+use std::io::{Read, Write};
 use std::mem;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
@@ -86,16 +90,51 @@ fn strip_within_root(resolved: &Path, root: &Path) -> Option<PathBuf> {
     resolved.strip_prefix(root).ok().map(Path::to_path_buf)
 }
 
-fn ensure_cow_copied(orig_root: &Path, staging_root: &Path, rel: &Path) -> io::Result<PathBuf> {
+fn copy_orig_to_staging_strict(
+    orig_fd: i32,
+    staging_fd: i32,
+    staging_root: &Path,
+    rel: &Path,
+) -> io::Result<()> {
     let staged = staging_root.join(rel);
-    if !staged.exists() {
-        if let Some(parent) = staged.parent() {
-            fs::create_dir_all(parent)?;
+    if let Some(parent) = staged.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    // Open source strictly beneath `orig_fd` with RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS so
+    // pre-existing symlinks in `orig_root` can NEVER be followed by the unsandboxed supervisor.
+    let src_fd = openat2_strict_beneath(orig_fd, rel, libc::O_RDONLY, 0)?;
+    let mut src_file = std::fs::File::from(src_fd);
+    if !src_file.metadata()?.is_file() {
+        return Err(io::Error::from_raw_os_error(libc::ELOOP));
+    }
+    let dst_fd = openat2_strict_beneath(
+        staging_fd,
+        rel,
+        libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC,
+        0o644,
+    )?;
+    let mut dst_file = std::fs::File::from(dst_fd);
+    let mut buf = [0u8; 32 * 1024];
+    loop {
+        let n = src_file.read(&mut buf)?;
+        if n == 0 {
+            break;
         }
-        let orig = orig_root.join(rel);
-        if orig.is_file() {
-            fs::copy(&orig, &staged)?;
-        }
+        dst_file.write_all(&buf[..n])?;
+    }
+    Ok(())
+}
+
+fn ensure_cow_copied(
+    orig_fd: i32,
+    staging_fd: i32,
+    orig_root: &Path,
+    staging_root: &Path,
+    rel: &Path,
+) -> io::Result<PathBuf> {
+    let staged = staging_root.join(rel);
+    if !staged.exists() && orig_root.join(rel).exists() {
+        copy_orig_to_staging_strict(orig_fd, staging_fd, staging_root, rel)?;
     }
     Ok(staged)
 }
@@ -136,6 +175,8 @@ fn handle_openat(
     path_ptr: u64,
     flags: i32,
     mode: u32,
+    orig_fd: i32,
+    staging_fd: i32,
     orig_root: &Path,
     staging_root: &Path,
     state: &SharedCowState,
@@ -165,6 +206,12 @@ fn handle_openat(
     let mut guard = state.lock().unwrap();
     guard.intercepted_syscalls += 1;
 
+    if wants_write && is_protected_git_hooks_rel(&rel) {
+        drop(guard);
+        send_resp(notify_fd, notif.id, 0, -libc::EACCES, false);
+        return;
+    }
+
     if !wants_write {
         if guard.whiteouts.contains(&rel) {
             drop(guard);
@@ -173,12 +220,21 @@ fn handle_openat(
         }
         let staged = staging_root.join(&rel);
         if !staged.exists() {
+            // Check orig_root strictly with RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS so a
+            // symlink pointing outside `orig_root` is rejected instead of falling through.
             drop(guard);
+            if let Err(err) = openat2_strict_beneath(orig_fd, &rel, libc::O_PATH, 0) {
+                let code = err.raw_os_error().unwrap_or(libc::ELOOP);
+                if matches!(code, libc::ELOOP | libc::EXDEV) {
+                    send_resp(notify_fd, notif.id, 0, -code, false);
+                    return;
+                }
+            }
             send_resp(notify_fd, notif.id, 0, 0, true);
             return;
         }
         drop(guard);
-        open_and_inject(notify_fd, notif.id, &staged, flags, mode, state);
+        open_and_inject_strict(notify_fd, notif.id, staging_fd, &rel, flags, mode, state);
         return;
     }
 
@@ -189,41 +245,39 @@ fn handle_openat(
     }
     if !staged.exists() && !was_deleted && (flags & libc::O_TRUNC) == 0 {
         let orig = orig_root.join(&rel);
-        if orig.is_file() {
-            let _ = fs::copy(&orig, &staged);
+        if orig.symlink_metadata().is_ok()
+            && let Err(err) = copy_orig_to_staging_strict(orig_fd, staging_fd, staging_root, &rel)
+        {
+            drop(guard);
+            let code = err.raw_os_error().unwrap_or(libc::ELOOP);
+            send_resp(notify_fd, notif.id, 0, -code, false);
+            return;
         }
     }
     drop(guard);
-    open_and_inject(notify_fd, notif.id, &staged, flags, mode, state);
+    open_and_inject_strict(notify_fd, notif.id, staging_fd, &rel, flags, mode, state);
 }
 
-fn open_and_inject(
+fn open_and_inject_strict(
     notify_fd: i32,
     notif_id: u64,
-    staged: &Path,
+    staging_fd: i32,
+    rel: &Path,
     flags: i32,
     mode: u32,
     state: &SharedCowState,
 ) {
-    let Ok(c_path) = CString::new(staged.as_os_str().as_bytes()) else {
-        send_resp(notify_fd, notif_id, 0, -libc::EINVAL, false);
-        return;
+    let local_fd = match openat2_strict_beneath(staging_fd, rel, flags, mode) {
+        Ok(fd) => fd,
+        Err(err) => {
+            let code = err.raw_os_error().unwrap_or(libc::EIO);
+            send_resp(notify_fd, notif_id, 0, -code, false);
+            return;
+        }
     };
-    let open_flags = flags | libc::O_CLOEXEC;
-    let open_mode = if mode == 0 { 0o644 } else { mode & 0o777 };
-    let local_fd = unsafe { libc::open(c_path.as_ptr(), open_flags, open_mode) };
-    if local_fd < 0 {
-        let err = io::Error::last_os_error()
-            .raw_os_error()
-            .unwrap_or(libc::EIO);
-        send_resp(notify_fd, notif_id, 0, -err, false);
-        return;
-    }
     let cloexec = (flags & libc::O_CLOEXEC) != 0;
-    let injected = send_addfd(notify_fd, notif_id, local_fd, cloexec);
-    unsafe {
-        libc::close(local_fd);
-    }
+    let injected = send_addfd(notify_fd, notif_id, local_fd.as_raw_fd(), cloexec);
+    drop(local_fd);
     if injected {
         state.lock().unwrap().addfd_injections += 1;
     } else {
@@ -326,6 +380,8 @@ fn handle_renameat(
     old_ptr: u64,
     new_dirfd: i32,
     new_ptr: u64,
+    orig_fd: i32,
+    staging_fd: i32,
     orig_root: &Path,
     staging_root: &Path,
     state: &SharedCowState,
@@ -350,11 +406,16 @@ fn handle_renameat(
         send_resp(notify_fd, notif.id, 0, 0, true);
         return;
     };
+    if is_protected_git_hooks_rel(&old_rel) || is_protected_git_hooks_rel(&new_rel) {
+        send_resp(notify_fd, notif.id, 0, -libc::EACCES, false);
+        return;
+    }
     let mut guard = state.lock().unwrap();
     guard.intercepted_syscalls += 1;
-    let Ok(src_staged) = ensure_cow_copied(orig_root, staging_root, &old_rel) else {
+    let Ok(src_staged) = ensure_cow_copied(orig_fd, staging_fd, orig_root, staging_root, &old_rel)
+    else {
         drop(guard);
-        send_resp(notify_fd, notif.id, 0, -libc::ENOENT, false);
+        send_resp(notify_fd, notif.id, 0, -libc::ELOOP, false);
         return;
     };
     if !src_staged.exists() {
@@ -554,6 +615,14 @@ pub fn run_cow_loop(
     state: SharedCowState,
     done_flag: Arc<std::sync::atomic::AtomicBool>,
 ) {
+    let Ok(orig_dir_fd) = open_pinned_dir(&orig_root) else {
+        return;
+    };
+    let Ok(staging_dir_fd) = open_pinned_dir(&staging_root) else {
+        return;
+    };
+    let orig_fd = orig_dir_fd.as_raw_fd();
+    let staging_fd = staging_dir_fd.as_raw_fd();
     let fd = notify_fd.as_raw_fd();
     loop {
         let mut pfd = libc::pollfd {
@@ -604,6 +673,8 @@ pub fn run_cow_loop(
                 args[1],
                 args[2] as i32,
                 args[3] as u32,
+                orig_fd,
+                staging_fd,
                 &orig_root,
                 &staging_root,
                 &state,
@@ -636,6 +707,8 @@ pub fn run_cow_loop(
                 args[1],
                 args[2] as i32,
                 args[3],
+                orig_fd,
+                staging_fd,
                 &orig_root,
                 &staging_root,
                 &state,
@@ -676,6 +749,8 @@ pub fn run_cow_loop(
                         args[0],
                         args[1] as i32,
                         args[2] as u32,
+                        orig_fd,
+                        staging_fd,
                         &orig_root,
                         &staging_root,
                         &state,
@@ -689,6 +764,8 @@ pub fn run_cow_loop(
                         args[0],
                         libc::O_CREAT | libc::O_WRONLY | libc::O_TRUNC,
                         args[1] as u32,
+                        orig_fd,
+                        staging_fd,
                         &orig_root,
                         &staging_root,
                         &state,
@@ -724,6 +801,8 @@ pub fn run_cow_loop(
                         args[0],
                         libc::AT_FDCWD,
                         args[1],
+                        orig_fd,
+                        staging_fd,
                         &orig_root,
                         &staging_root,
                         &state,
