@@ -130,6 +130,12 @@ pub async fn prepare(
             if private_tmp.is_dir() && !allow_rw.contains(&private_tmp) {
                 allow_rw.push(private_tmp);
             }
+            if let Some(cache) = config.cache {
+                let cache_canon = cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf());
+                if !allow_rw.contains(&cache_canon) {
+                    allow_rw.push(cache_canon);
+                }
+            }
             let mut allow_ro = Vec::new();
             let real_home = std::env::var_os("HOME")
                 .map(PathBuf::from)
@@ -184,7 +190,7 @@ pub async fn prepare(
                         {
                             if matches!(
                                 k.as_str(),
-                                "TMPDIR" | "XDG_CACHE_HOME" | "NPM_CONFIG_CACHE"
+                                "TMPDIR" | "XDG_CACHE_HOME" | "NPM_CONFIG_CACHE" | "CARGO_HOME"
                             ) {
                                 if !allow_rw.contains(&target) {
                                     allow_rw.push(target);
@@ -244,11 +250,32 @@ pub async fn prepare(
             {
                 allow_ro.push(cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf()));
             }
-            // Allow resolved executable & Node runtime prefixes (e.g., hostedtoolcache/node/.../bin)
-            // without exposing `$HOME` itself.
+            // Allow resolved executable, pnpm launcher, and Node runtime prefixes (e.g.,
+            // hostedtoolcache/node/.../bin or ~/.nvm/versions/node/...) without exposing `$HOME`.
             let mut probe_bins: Vec<OsString> = Vec::new();
             if let Some(cmd0) = command.first() {
                 probe_bins.push(cmd0.clone());
+            }
+            if let Some(runtime) = config.pnpm_runtime {
+                probe_bins.push(runtime.path_entry.clone().into_os_string());
+                if let Some(parent) = runtime.path_entry.parent() {
+                    let link_root = if parent.file_name().and_then(|n| n.to_str()) == Some("bin")
+                        && let Some(gp) = parent.parent()
+                        && gp != Path::new("/")
+                        && real_home.as_deref() != Some(gp)
+                    {
+                        gp.to_path_buf()
+                    } else {
+                        parent.to_path_buf()
+                    };
+                    if link_root != Path::new("/")
+                        && real_home.as_deref() != Some(link_root.as_path())
+                        && !allow_ro.contains(&link_root)
+                    {
+                        allow_ro.push(link_root);
+                    }
+                }
+                probe_bins.push(OsString::from("node"));
             }
             if node_command || node_attribution {
                 probe_bins.push(OsString::from("node"));
