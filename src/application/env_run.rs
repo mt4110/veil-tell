@@ -134,47 +134,96 @@ pub struct EnvRunEvidence {
     pub elapsed_ms: u64,
 }
 
-fn mask_bytes(raw: &[u8], secrets: &[&[u8]]) -> (Vec<u8>, usize, usize) {
-    // Choose a redaction tag that cannot contain any injected secret value.
+fn choose_redaction_tag(secrets: &[Vec<u8>]) -> Vec<u8> {
     let mut tag = REDACTION_TAG.as_bytes().to_vec();
     if secrets
         .iter()
-        .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == *s))
+        .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == s.as_slice()))
     {
         tag = b"***".to_vec();
         if secrets
             .iter()
-            .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == *s))
+            .any(|s| !s.is_empty() && tag.windows(s.len()).any(|w| w == s.as_slice()))
         {
-            tag = vec![0x1a]; // ASCII SUB control placeholder if '*' itself was injected
+            tag = vec![0x1a];
         }
     }
-    let mut ordered: Vec<&[u8]> = secrets.iter().copied().filter(|s| !s.is_empty()).collect();
-    ordered.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    tag
+}
 
-    let mut out = Vec::with_capacity(raw.len());
+fn stream_mask_pipe<R: Read, W: Write>(
+    mut reader: R,
+    mut writer: W,
+    secrets: &[Vec<u8>],
+) -> (usize, usize) {
+    let tag = choose_redaction_tag(secrets);
+    let mut ordered: Vec<&[u8]> = secrets
+        .iter()
+        .map(Vec::as_slice)
+        .filter(|s| !s.is_empty())
+        .collect();
+    ordered.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    let max_secret_len = ordered.first().map(|s| s.len()).unwrap_or(0);
+    let keep_tail = max_secret_len.saturating_sub(1);
+
+    let mut pending: Vec<u8> = Vec::new();
+    let mut chunk = [0u8; 4096];
     let mut leaked_before = 0usize;
-    let mut i = 0usize;
-    while i < raw.len() {
-        if let Some(matched) = ordered.iter().find(|s| raw[i..].starts_with(s)) {
-            leaked_before = leaked_before.saturating_add(matched.len());
-            out.extend_from_slice(&tag);
-            i += matched.len();
+    let mut leaked_after = 0usize;
+
+    let mut flush_prefix = |buf: &mut Vec<u8>, drain_all: bool| {
+        let mut out = Vec::new();
+        let mut i = 0usize;
+        let limit = if drain_all {
+            buf.len()
         } else {
-            out.push(raw[i]);
-            i += 1;
+            buf.len().saturating_sub(keep_tail)
+        };
+        while i < limit {
+            if let Some(matched) = ordered.iter().find(|s| buf[i..].starts_with(s)) {
+                leaked_before = leaked_before.saturating_add(matched.len());
+                out.extend_from_slice(&tag);
+                i += matched.len();
+            } else {
+                out.push(buf[i]);
+                i += 1;
+            }
+        }
+        buf.drain(..i);
+        if !out.is_empty() {
+            for s in &ordered {
+                leaked_after = leaked_after.saturating_add(
+                    out.windows(s.len())
+                        .filter(|w| *w == *s)
+                        .count()
+                        .saturating_mul(s.len()),
+                );
+            }
+            let _ = writer.write_all(&out);
+            let _ = writer.flush();
+        }
+    };
+
+    loop {
+        match reader.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                pending.extend_from_slice(&chunk[..n]);
+                flush_prefix(&mut pending, false);
+            }
+            Err(_) => break,
         }
     }
-    let leaked_after: usize = ordered
-        .iter()
-        .map(|s| {
-            out.windows(s.len())
-                .filter(|w| *w == *s)
-                .count()
-                .saturating_mul(s.len())
-        })
-        .sum();
-    (out, leaked_before, leaked_after)
+    flush_prefix(&mut pending, true);
+    (leaked_before, leaked_after)
+}
+
+#[cfg(test)]
+fn mask_bytes(raw: &[u8], secrets: &[&[u8]]) -> (Vec<u8>, usize, usize) {
+    let owned: Vec<Vec<u8>> = secrets.iter().map(|s| s.to_vec()).collect();
+    let mut out = Vec::new();
+    let (before, after) = stream_mask_pipe(raw, &mut out, &owned);
+    (out, before, after)
 }
 
 fn read_bounded(path: &Path) -> Result<Vec<u8>> {
@@ -318,19 +367,36 @@ pub fn run(args: &[OsString]) -> Result<u8> {
     }
 
     let (exit_code, stdout_before, stdout_after, stderr_before, stderr_after) = if mask_output {
-        let out = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).output()?;
-        let secrets = store.secret_byte_slices();
-        let (masked_out, out_b, out_a) = mask_bytes(&out.stdout, &secrets);
-        let (masked_err, err_b, err_a) = mask_bytes(&out.stderr, &secrets);
-        if !json_stdout && !masked_out.is_empty() {
-            let _ = io::stdout().write_all(&masked_out);
-        } else if json_stdout && !masked_out.is_empty() {
-            let _ = io::stderr().write_all(&masked_out);
-        }
-        if !masked_err.is_empty() {
-            let _ = io::stderr().write_all(&masked_err);
-        }
-        let code = out.status.code().unwrap_or(1).clamp(0, 255) as u8;
+        let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+        let child_stdout = child.stdout.take();
+        let child_stderr = child.stderr.take();
+        let owned_secrets: Vec<Vec<u8>> = store
+            .secret_byte_slices()
+            .into_iter()
+            .map(|s| s.to_vec())
+            .collect();
+        let sec_out = owned_secrets.clone();
+        let sec_err = owned_secrets;
+        let out_handle = std::thread::spawn(move || {
+            let Some(reader) = child_stdout else {
+                return (0, 0);
+            };
+            if json_stdout {
+                stream_mask_pipe(reader, io::stderr(), &sec_out)
+            } else {
+                stream_mask_pipe(reader, io::stdout(), &sec_out)
+            }
+        });
+        let err_handle = std::thread::spawn(move || {
+            let Some(reader) = child_stderr else {
+                return (0, 0);
+            };
+            stream_mask_pipe(reader, io::stderr(), &sec_err)
+        });
+        let status = child.wait()?;
+        let (out_b, out_a) = out_handle.join().unwrap_or((0, 0));
+        let (err_b, err_a) = err_handle.join().unwrap_or((0, 0));
+        let code = status.code().unwrap_or(1).clamp(0, 255) as u8;
         (code, out_b, out_a, err_b, err_a)
     } else if json_stdout {
         let out = cmd
