@@ -126,7 +126,76 @@ pub async fn prepare(
             if let Ok(tmp) = std::env::temp_dir().canonicalize() {
                 allow_rw.push(tmp);
             }
+            let private_tmp = PathBuf::from("/private/tmp");
+            if private_tmp.is_dir() && !allow_rw.contains(&private_tmp) {
+                allow_rw.push(private_tmp);
+            }
             let mut allow_ro = Vec::new();
+            let real_home = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .and_then(|h| h.canonicalize().ok());
+            // Allow read-only access to explicit absolute paths passed on the command line (e.g.
+            // `--cafile=/path/to/ca.pem`) or in passthrough TLS/cache env vars, excluding `$HOME`.
+            for arg in command.iter().skip(1) {
+                if let Some(s) = arg.to_str() {
+                    let candidate = s.split_once('=').map_or(s, |(_, rhs)| rhs);
+                    let p = Path::new(candidate);
+                    if p.is_absolute()
+                        && p.exists()
+                        && let Ok(canon) = p.canonicalize()
+                    {
+                        let target = if canon.is_file() {
+                            canon.parent().map(Path::to_path_buf).unwrap_or(canon)
+                        } else {
+                            canon
+                        };
+                        if target != Path::new("/")
+                            && real_home.as_deref() != Some(target.as_path())
+                            && !allow_ro.contains(&target)
+                        {
+                            allow_ro.push(target);
+                        }
+                    }
+                }
+            }
+            for (k, v) in config.passthrough_env {
+                if matches!(
+                    k.as_str(),
+                    "TMPDIR"
+                        | "XDG_CACHE_HOME"
+                        | "NPM_CONFIG_CACHE"
+                        | "CARGO_HOME"
+                        | "RUSTUP_HOME"
+                        | "NODE_EXTRA_CA_CERTS"
+                        | "SSL_CERT_FILE"
+                ) {
+                    let p = Path::new(v);
+                    if p.is_absolute()
+                        && p.exists()
+                        && let Ok(canon) = p.canonicalize()
+                    {
+                        let target = if canon.is_file() {
+                            canon.parent().map(Path::to_path_buf).unwrap_or(canon)
+                        } else {
+                            canon
+                        };
+                        if target != Path::new("/")
+                            && real_home.as_deref() != Some(target.as_path())
+                        {
+                            if matches!(
+                                k.as_str(),
+                                "TMPDIR" | "XDG_CACHE_HOME" | "NPM_CONFIG_CACHE"
+                            ) {
+                                if !allow_rw.contains(&target) {
+                                    allow_rw.push(target);
+                                }
+                            } else if !allow_ro.contains(&target) {
+                                allow_ro.push(target);
+                            }
+                        }
+                    }
+                }
+            }
             if let Ok(exe) = std::env::current_exe()
                 && let Some(parent) = exe.parent()
             {
@@ -162,9 +231,6 @@ pub async fn prepare(
             }
             // Allow resolved executable & Node runtime prefixes (e.g., hostedtoolcache/node/.../bin)
             // without exposing `$HOME` itself.
-            let real_home = std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .and_then(|h| h.canonicalize().ok());
             let mut probe_bins: Vec<OsString> = Vec::new();
             if let Some(cmd0) = command.first() {
                 probe_bins.push(cmd0.clone());
