@@ -39,7 +39,11 @@ async fn dispatch(args: Vec<OsString>, fixture: Option<FixtureResolver>) -> Resu
         _ => {}
     }
     if args.as_slice() == ["--version"] || args.as_slice() == ["version"] {
-        println!("veil-tell {}", env!("CARGO_PKG_VERSION"));
+        println!(
+            "veil-tell {} (commit {})",
+            env!("CARGO_PKG_VERSION"),
+            env!("VEIL_GIT_SHA")
+        );
         return Ok(0);
     }
     if args.first().is_some_and(|arg| isolation::is_help(arg))
