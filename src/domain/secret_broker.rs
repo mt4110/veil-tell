@@ -124,26 +124,48 @@ fn wipe_string_map(map: &mut BTreeMap<String, String>) {
     }
 }
 
+/// Pure byte-level scope validation (1..=128 bytes of `[A-Za-z0-9._:/-]`).
+pub fn validate_scope_bytes(bytes: &[u8]) -> bool {
+    if bytes.is_empty() || bytes.len() > 128 {
+        return false;
+    }
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if !(b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'/' | b'-')) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 pub fn validate_scope(scope: &str) -> Result<()> {
-    if scope.is_empty()
-        || scope.len() > 128
-        || !scope
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'/' | b'-'))
-    {
+    if !validate_scope_bytes(scope.as_bytes()) {
         return Err(error(format!("invalid secret broker scope: {scope}")));
     }
     Ok(())
 }
 
+/// Pure byte-level environment key validation (1..=128 bytes of `[A-Za-z_][A-Za-z0-9_]*`).
+pub fn validate_env_key_bytes(bytes: &[u8]) -> bool {
+    if bytes.is_empty() || bytes.len() > 128 {
+        return false;
+    }
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        let ok = b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit());
+        if !ok {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 pub fn validate_env_key(key: &str) -> Result<()> {
-    if key.is_empty()
-        || key.len() > 128
-        || !key
-            .bytes()
-            .enumerate()
-            .all(|(i, b)| b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit()))
-    {
+    if !validate_env_key_bytes(key.as_bytes()) {
         return Err(error(format!("env-run invalid environment key: {key}")));
     }
     Ok(())

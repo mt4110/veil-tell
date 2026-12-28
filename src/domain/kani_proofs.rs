@@ -2,11 +2,26 @@
 
 use super::policy::{Action, decide_rule_action, is_valid_hostname_bytes};
 use super::secret_broker::{
-    MAX_CLOCK_SKEW_SECS, validate_env_key, validate_lease_window, validate_scope,
+    MAX_CLOCK_SKEW_SECS, validate_env_key_bytes, validate_lease_window, validate_scope_bytes,
 };
 use super::volume::{Sample, remaining_write_budget};
 
+fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 #[kani::proof]
+#[kani::unwind(12)]
 fn kani_validate_env_key_soundness() {
     let raw: [u8; 8] = kani::any();
     let len: usize = kani::any();
@@ -22,24 +37,19 @@ fn kani_validate_env_key_soundness() {
         }
         i += 1;
     }
-    let key = core::str::from_utf8(&raw[..len]).unwrap();
-    let res = validate_env_key(key);
-
-    if expected_valid {
-        assert!(res.is_ok());
-    } else {
-        assert!(res.is_err());
-    }
+    let ok = validate_env_key_bytes(&raw[..len]);
+    assert!(ok == expected_valid);
 
     // Explicit edge-case assertions: empty, leading digit, NUL, `=`, space.
-    assert!(validate_env_key("").is_err());
-    assert!(validate_env_key("1KEY").is_err());
-    assert!(validate_env_key("A\0B").is_err());
-    assert!(validate_env_key("A=B").is_err());
-    assert!(validate_env_key("A B").is_err());
+    assert!(!validate_env_key_bytes(b""));
+    assert!(!validate_env_key_bytes(b"1KEY"));
+    assert!(!validate_env_key_bytes(b"A\0B"));
+    assert!(!validate_env_key_bytes(b"A=B"));
+    assert!(!validate_env_key_bytes(b"A B"));
 }
 
 #[kani::proof]
+#[kani::unwind(12)]
 fn kani_validate_scope_soundness() {
     let raw: [u8; 8] = kani::any();
     let len: usize = kani::any();
@@ -55,20 +65,14 @@ fn kani_validate_scope_soundness() {
         }
         i += 1;
     }
-    let scope = core::str::from_utf8(&raw[..len]).unwrap();
-    let res = validate_scope(scope);
-
-    if expected_valid {
-        assert!(res.is_ok());
-    } else {
-        assert!(res.is_err());
-    }
+    let ok = validate_scope_bytes(&raw[..len]);
+    assert!(ok == expected_valid);
 
     // Explicit edge-case assertions: empty, whitespace, NUL, control chars.
-    assert!(validate_scope("").is_err());
-    assert!(validate_scope("app prod").is_err());
-    assert!(validate_scope("app\0prod").is_err());
-    assert!(validate_scope("app\nprod").is_err());
+    assert!(!validate_scope_bytes(b""));
+    assert!(!validate_scope_bytes(b"app prod"));
+    assert!(!validate_scope_bytes(b"app\0prod"));
+    assert!(!validate_scope_bytes(b"app\nprod"));
 }
 
 #[kani::proof]
@@ -98,6 +102,7 @@ fn kani_broker_ttl_and_expiry_invariants() {
 }
 
 #[kani::proof]
+#[kani::unwind(12)]
 fn kani_hostname_guard_rejects_control_and_ip_confusion() {
     let raw: [u8; 8] = kani::any();
     let len: usize = kani::any();
@@ -180,6 +185,7 @@ fn kani_volume_limit_overflow_and_cut_soundness() {
 }
 
 #[kani::proof]
+#[kani::unwind(24)]
 fn kani_policy_mode_decision_fail_closed() {
     let observe: bool = kani::any();
     let rule_kind: u8 = kani::any();
@@ -193,20 +199,20 @@ fn kani_policy_mode_decision_fail_closed() {
     let (allowed, reason) = decide_rule_action(observe, rule);
     if observe {
         assert!(allowed);
-        assert!(reason == "observe");
+        assert!(bytes_eq(reason.as_bytes(), b"observe"));
     } else {
         match rule {
             Some(Action::Allow) => {
                 assert!(allowed);
-                assert!(reason == "allow_rule");
+                assert!(bytes_eq(reason.as_bytes(), b"allow_rule"));
             }
             Some(Action::Deny) => {
                 assert!(!allowed);
-                assert!(reason == "explicit_deny");
+                assert!(bytes_eq(reason.as_bytes(), b"explicit_deny"));
             }
             None => {
                 assert!(!allowed);
-                assert!(reason == "unknown_destination");
+                assert!(bytes_eq(reason.as_bytes(), b"unknown_destination"));
             }
         }
     }
