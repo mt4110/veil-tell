@@ -1,4 +1,6 @@
 /target/
+.DS_Store
+.vscode/
 /.veil-tell/pending.json
 /.veil-tell/logs/
 /.private_docs/

@@ -8,5 +8,6 @@ pub mod rollup;
 pub mod run_output;
 pub mod sandlock;
 pub mod seatbelt;
+pub mod seatbelt_lv33;
 pub mod session;
 pub mod verify;
