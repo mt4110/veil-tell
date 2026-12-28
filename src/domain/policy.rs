@@ -7,11 +7,22 @@ use std::path::Path;
 
 const MAX_POLICY_BYTES: usize = 1_048_576;
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Action {
+pub(crate) enum Action {
     Allow,
     Deny,
+}
+
+pub(crate) fn decide_rule_action(observe: bool, rule: Option<Action>) -> (bool, &'static str) {
+    if observe {
+        return (true, "observe");
+    }
+    match rule {
+        Some(Action::Allow) => (true, "allow_rule"),
+        Some(Action::Deny) => (false, "explicit_deny"),
+        None => (false, "unknown_destination"),
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -134,14 +145,7 @@ impl Policy {
     }
 
     pub fn decision(&self, mode: Mode, host: &str) -> (bool, &'static str) {
-        if mode == Mode::Observe {
-            return (true, "observe");
-        }
-        match self.rules.get(host) {
-            Some(Action::Allow) => (true, "allow_rule"),
-            Some(Action::Deny) => (false, "explicit_deny"),
-            None => (false, "unknown_destination"),
-        }
+        decide_rule_action(mode == Mode::Observe, self.rules.get(host).copied())
     }
 }
 
@@ -168,28 +172,59 @@ pub fn draft(destinations: &[Destination]) -> Result<String> {
     Ok(content)
 }
 
+/// Pure single-pass validation of a lowercase, trailing-dot-stripped DNS hostname.
+/// Rejects empty inputs, inputs > 253 bytes, control/whitespace characters, single-label
+/// names, empty/oversized/hyphen-bounded labels, and all-numeric TLDs (IPv4 confusion).
+pub fn is_valid_hostname_bytes(bytes: &[u8]) -> bool {
+    if bytes.is_empty() || bytes.len() > 253 {
+        return false;
+    }
+    let mut dot_count = 0usize;
+    let mut label_len = 0usize;
+    let mut label_start = 0usize;
+    let mut last_label_has_alpha = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'.' {
+            if label_len == 0
+                || label_len > 63
+                || bytes[label_start] == b'-'
+                || bytes[i - 1] == b'-'
+            {
+                return false;
+            }
+            dot_count += 1;
+            label_len = 0;
+            label_start = i + 1;
+            last_label_has_alpha = false;
+        } else if b.is_ascii_alphanumeric() || b == b'-' {
+            if b.is_ascii_alphabetic() {
+                last_label_has_alpha = true;
+            }
+            label_len += 1;
+            if label_len > 63 {
+                return false;
+            }
+        } else {
+            return false;
+        }
+        i += 1;
+    }
+    dot_count > 0
+        && label_len > 0
+        && label_len <= 63
+        && bytes[label_start] != b'-'
+        && bytes[bytes.len() - 1] != b'-'
+        && last_label_has_alpha
+}
+
 pub fn normalize_host(input: &str) -> Option<String> {
     let name = input
         .strip_suffix('.')
         .unwrap_or(input)
         .to_ascii_lowercase();
-    if name.len() > 253 || !name.contains('.') || name.parse::<IpAddr>().is_ok() {
-        return None;
-    }
-    let mut labels = name.split('.');
-    if !labels.clone().all(|label| {
-        !label.is_empty()
-            && label.len() <= 63
-            && !label.starts_with('-')
-            && !label.ends_with('-')
-            && label
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    }) || !labels
-        .next_back()?
-        .bytes()
-        .any(|byte| byte.is_ascii_alphabetic())
-    {
+    if !is_valid_hostname_bytes(name.as_bytes()) || name.parse::<IpAddr>().is_ok() {
         return None;
     }
     Some(name)

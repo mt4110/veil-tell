@@ -124,26 +124,48 @@ fn wipe_string_map(map: &mut BTreeMap<String, String>) {
     }
 }
 
+/// Pure byte-level scope validation (1..=128 bytes of `[A-Za-z0-9._:/-]`).
+pub fn validate_scope_bytes(bytes: &[u8]) -> bool {
+    if bytes.is_empty() || bytes.len() > 128 {
+        return false;
+    }
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if !(b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'/' | b'-')) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 pub fn validate_scope(scope: &str) -> Result<()> {
-    if scope.is_empty()
-        || scope.len() > 128
-        || !scope
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'/' | b'-'))
-    {
+    if !validate_scope_bytes(scope.as_bytes()) {
         return Err(error(format!("invalid secret broker scope: {scope}")));
     }
     Ok(())
 }
 
+/// Pure byte-level environment key validation (1..=128 bytes of `[A-Za-z_][A-Za-z0-9_]*`).
+pub fn validate_env_key_bytes(bytes: &[u8]) -> bool {
+    if bytes.is_empty() || bytes.len() > 128 {
+        return false;
+    }
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        let ok = b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit());
+        if !ok {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 pub fn validate_env_key(key: &str) -> Result<()> {
-    if key.is_empty()
-        || key.len() > 128
-        || !key
-            .bytes()
-            .enumerate()
-            .all(|(i, b)| b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit()))
-    {
+    if !validate_env_key_bytes(key.as_bytes()) {
         return Err(error(format!("env-run invalid environment key: {key}")));
     }
     Ok(())
@@ -259,6 +281,32 @@ fn parse_and_validate_inner(
     })
 }
 
+/// Pure fail-closed lease-window validation checking TTL bounds, timestamp
+/// consistency, expiry, and maximum forward clock skew without overflow.
+pub fn validate_lease_window(
+    issued_at_unix: u64,
+    expires_at_unix: u64,
+    ttl_secs: u64,
+    max_ttl_secs: u64,
+    now_unix: u64,
+) -> std::result::Result<(), &'static str> {
+    if ttl_secs < 1 || ttl_secs > max_ttl_secs {
+        return Err("secret broker ttl_secs out of allowed range");
+    }
+    if expires_at_unix <= issued_at_unix
+        || expires_at_unix.saturating_sub(issued_at_unix) != ttl_secs
+    {
+        return Err("secret broker lease timestamps inconsistent with ttl_secs");
+    }
+    if now_unix >= expires_at_unix {
+        return Err("secret broker lease has expired");
+    }
+    if issued_at_unix > now_unix.saturating_add(MAX_CLOCK_SKEW_SECS) {
+        return Err("secret broker lease issued_at_unix exceeds allowed clock skew");
+    }
+    Ok(())
+}
+
 fn validate_response_fields(
     resp: &SecretBrokerResponse,
     expected_scope: Option<&str>,
@@ -281,27 +329,14 @@ fn validate_response_fields(
             resp.scope
         )));
     }
-    if resp.ttl_secs < 1 || resp.ttl_secs > max_ttl_secs {
-        return Err(error(format!(
-            "secret broker ttl_secs {} out of allowed range 1..={max_ttl_secs}",
-            resp.ttl_secs
-        )));
-    }
-    if resp.expires_at_unix <= resp.issued_at_unix
-        || resp.expires_at_unix.saturating_sub(resp.issued_at_unix) != resp.ttl_secs
-    {
-        return Err(error(
-            "secret broker lease timestamps inconsistent with ttl_secs",
-        ));
-    }
-    if now_unix >= resp.expires_at_unix {
-        return Err(error("secret broker lease has expired"));
-    }
-    if resp.issued_at_unix > now_unix.saturating_add(MAX_CLOCK_SKEW_SECS) {
-        return Err(error(
-            "secret broker lease issued_at_unix exceeds allowed clock skew",
-        ));
-    }
+    validate_lease_window(
+        resp.issued_at_unix,
+        resp.expires_at_unix,
+        resp.ttl_secs,
+        max_ttl_secs,
+        now_unix,
+    )
+    .map_err(error)?;
     if require_hw_provider && !resp.provider_tier.is_hardware() {
         return Err(error(format!(
             "hardware secret provider required, but broker reported `{}`",

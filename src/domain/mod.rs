@@ -9,3 +9,6 @@ pub mod report;
 pub mod sandlock_policy;
 pub mod secret_broker;
 pub mod volume;
+
+#[cfg(kani)]
+mod kani_proofs;

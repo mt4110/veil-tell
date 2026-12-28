@@ -62,6 +62,28 @@ pub struct Budget {
     received_bytes: AtomicU64,
 }
 
+/// Pure saturating remaining-byte computation for outbound volume enforcement.
+pub const fn remaining_write_budget(
+    sent_limit: u64,
+    direction_limit: u64,
+    used_sent: u64,
+    max_connection_bytes: u64,
+    connection_sent: u64,
+) -> u64 {
+    let effective_sent_limit = if sent_limit < direction_limit {
+        sent_limit
+    } else {
+        direction_limit
+    };
+    let total_remaining = effective_sent_limit.saturating_sub(used_sent);
+    let conn_remaining = max_connection_bytes.saturating_sub(connection_sent);
+    if total_remaining < conn_remaining {
+        total_remaining
+    } else {
+        conn_remaining
+    }
+}
+
 impl Budget {
     pub fn new(limit: Sample, enforce: bool) -> Self {
         Self::with_direction(limit, enforce, None)
@@ -119,10 +141,13 @@ impl Budget {
         idle: std::time::Duration,
     ) -> io::Result<usize> {
         let mut used = self.used.lock().await;
-        let effective_sent_limit = self.limit.sent_bytes.min(self.direction_limit());
-        let remaining = effective_sent_limit
-            .saturating_sub(used.sent_bytes)
-            .min(self.limit.max_connection_bytes.saturating_sub(connection));
+        let remaining = remaining_write_budget(
+            self.limit.sent_bytes,
+            self.direction_limit(),
+            used.sent_bytes,
+            self.limit.max_connection_bytes,
+            connection,
+        );
         if remaining == 0 {
             return Err(io::Error::other(Exceeded));
         }
