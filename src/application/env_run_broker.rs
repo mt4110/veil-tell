@@ -175,10 +175,20 @@ pub fn fetch_from_broker_cmd(
     let (stderr_tx, stderr_rx) = mpsc::channel::<Vec<u8>>();
     std::thread::spawn(move || {
         let mut buf = Vec::new();
-        if let Some(err) = child_stderr {
-            let _ = err
-                .take(MAX_BROKER_STDERR_BYTES as u64)
-                .read_to_end(&mut buf);
+        if let Some(mut err) = child_stderr {
+            let mut chunk = [0u8; 4096];
+            loop {
+                match err.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        let remaining = MAX_BROKER_STDERR_BYTES.saturating_sub(buf.len());
+                        if remaining > 0 {
+                            buf.extend_from_slice(&chunk[..n.min(remaining)]);
+                        }
+                    }
+                }
+            }
+            wipe_bytes(&mut chunk);
         }
         if let Err(mpsc::SendError(mut dropped)) = stderr_tx.send(buf) {
             wipe_bytes(&mut dropped);
@@ -452,6 +462,26 @@ mod tests {
         .err()
         .expect("lease that expired while waiting for broker must be rejected");
         assert!(err.to_string().contains("expired"), "{err}");
+    }
+
+    #[test]
+    fn broker_drains_large_stderr_without_sigpipe() {
+        let script = r#"dd if=/dev/zero bs=1024 count=128 2>/dev/null | tr '\0' 'x' >&2
+printf '{"schema":"veil-secret-broker-res-v1","scope":"app/stderr","issued_at_unix":1700000000,"expires_at_unix":1700000120,"ttl_secs":120,"provider_tier":"hw_keychain","secrets":{"STDERR_OK":"yes"}}\n'"#;
+        let lease = fetch_from_broker_cmd(
+            Path::new("/bin/sh"),
+            &["-c".into(), script.into()],
+            "app/stderr",
+            300,
+            5_000,
+            Some(1_700_000_010),
+            true,
+        )
+        .expect("broker writing >128 KiB to stderr must not fail with SIGPIPE");
+        assert_eq!(
+            lease.secrets().get("STDERR_OK").map(Vec::as_slice),
+            Some(b"yes".as_slice())
+        );
     }
 
     #[test]
