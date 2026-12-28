@@ -259,6 +259,32 @@ fn parse_and_validate_inner(
     })
 }
 
+/// Pure fail-closed lease-window validation checking TTL bounds, timestamp
+/// consistency, expiry, and maximum forward clock skew without overflow.
+pub fn validate_lease_window(
+    issued_at_unix: u64,
+    expires_at_unix: u64,
+    ttl_secs: u64,
+    max_ttl_secs: u64,
+    now_unix: u64,
+) -> std::result::Result<(), &'static str> {
+    if ttl_secs < 1 || ttl_secs > max_ttl_secs {
+        return Err("secret broker ttl_secs out of allowed range");
+    }
+    if expires_at_unix <= issued_at_unix
+        || expires_at_unix.saturating_sub(issued_at_unix) != ttl_secs
+    {
+        return Err("secret broker lease timestamps inconsistent with ttl_secs");
+    }
+    if now_unix >= expires_at_unix {
+        return Err("secret broker lease has expired");
+    }
+    if issued_at_unix > now_unix.saturating_add(MAX_CLOCK_SKEW_SECS) {
+        return Err("secret broker lease issued_at_unix exceeds allowed clock skew");
+    }
+    Ok(())
+}
+
 fn validate_response_fields(
     resp: &SecretBrokerResponse,
     expected_scope: Option<&str>,
@@ -281,27 +307,14 @@ fn validate_response_fields(
             resp.scope
         )));
     }
-    if resp.ttl_secs < 1 || resp.ttl_secs > max_ttl_secs {
-        return Err(error(format!(
-            "secret broker ttl_secs {} out of allowed range 1..={max_ttl_secs}",
-            resp.ttl_secs
-        )));
-    }
-    if resp.expires_at_unix <= resp.issued_at_unix
-        || resp.expires_at_unix.saturating_sub(resp.issued_at_unix) != resp.ttl_secs
-    {
-        return Err(error(
-            "secret broker lease timestamps inconsistent with ttl_secs",
-        ));
-    }
-    if now_unix >= resp.expires_at_unix {
-        return Err(error("secret broker lease has expired"));
-    }
-    if resp.issued_at_unix > now_unix.saturating_add(MAX_CLOCK_SKEW_SECS) {
-        return Err(error(
-            "secret broker lease issued_at_unix exceeds allowed clock skew",
-        ));
-    }
+    validate_lease_window(
+        resp.issued_at_unix,
+        resp.expires_at_unix,
+        resp.ttl_secs,
+        max_ttl_secs,
+        now_unix,
+    )
+    .map_err(error)?;
     if require_hw_provider && !resp.provider_tier.is_hardware() {
         return Err(error(format!(
             "hardware secret provider required, but broker reported `{}`",
