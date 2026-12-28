@@ -250,6 +250,15 @@ pub async fn prepare(
                         allow_ro.push(canon);
                     }
                 }
+                // Standalone pnpm v12+ opens a UID-scoped store operation lock under `/tmp`
+                // regardless of `TMPDIR`. Scope rw access strictly to that single subdir
+                // rather than exposing host `/private/tmp`.
+                let uid = unsafe { libc::geteuid() };
+                let pnpm_lock_dir =
+                    PathBuf::from(format!("/private/tmp/pnpm-store-operation-locks-{uid}"));
+                if !allow_rw.contains(&pnpm_lock_dir) {
+                    allow_rw.push(pnpm_lock_dir);
+                }
             }
             // Allow resolved executable, pnpm launcher, and Node runtime prefixes (e.g.,
             // hostedtoolcache/node/.../bin or ~/.nvm/versions/node/...) independently of
