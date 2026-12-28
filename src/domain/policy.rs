@@ -89,6 +89,29 @@ impl Policy {
         Ok(policy)
     }
 
+    pub fn add_allow_rule(
+        &mut self,
+        host: &str,
+        port: u16,
+        max_sent_bytes: Option<u64>,
+        direction: Option<Direction>,
+    ) -> Result<()> {
+        let host = normalize_host(host).ok_or_else(|| error("invalid policy hostname"))?;
+        if port != 443 {
+            return Err(error("only policy port 443 is supported"));
+        }
+        if self.rules.insert(host.clone(), Action::Allow).is_some() {
+            return Err(error(format!("duplicate policy destination: {host}:443")));
+        }
+        if let Some(limit) = max_sent_bytes {
+            self.limits.insert(host.clone(), limit);
+        }
+        if let Some(direction) = direction {
+            self.directions.insert(host, direction);
+        }
+        Ok(())
+    }
+
     pub fn denying(&self, host: &str) -> Result<Self> {
         if !matches!(self.rules.get(host), Some(Action::Allow)) {
             return Err(error(format!(
