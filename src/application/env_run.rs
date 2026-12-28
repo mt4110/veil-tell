@@ -2,10 +2,18 @@
 //!
 //! Absorbs the zero-plaintext-`.env` workflow directly into `veil-tell`:
 //! secrets are loaded into process memory from a transient file (optionally
-//! unlinked before child execution) or stdin, injected solely into the child
-//! process environment, optionally redacted from stdout/stderr, and wiped from
-//! parent memory on drop.
+//! unlinked before child execution), stdin, a Secret Broker FD Protocol v1
+//! command (`--from-broker-cmd`), or an inherited non-disk descriptor
+//! (`--from-fd`), injected solely into the child process environment,
+//! optionally redacted from stdout/stderr, and wiped from parent memory on drop.
 
+use crate::application::env_run_broker::{
+    fetch_from_broker_cmd, parse_plain_secrets, read_from_inherited_fd,
+};
+use crate::domain::secret_broker::{
+    DEFAULT_BROKER_TIMEOUT_MS, DEFAULT_MAX_TTL_SECS, MAX_BROKER_PAYLOAD_BYTES,
+    validate_broker_timeout_ms, validate_max_ttl_secs, validate_scope, wipe_byte_map, wipe_bytes,
+};
 use crate::{Result, error};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -16,59 +24,25 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-const MAX_ENV_SOURCE_BYTES: usize = 256 * 1024;
 const REDACTION_TAG: &str = "[REDACTED:veil-tell]";
 
 pub const ENV_RUN_USAGE: &str = "\
 Usage:
-  veil-tell env-run [--from-file PATH [--unlink-source] | --from-stdin] [--clear-env | --strict-clear-env] [--mask-output] [--evidence-out PATH] [--json] -- COMMAND [ARG...]";
+  veil-tell env-run [--from-file PATH [--unlink-source] | --from-stdin | --from-broker-cmd PATH [--broker-arg ARG]... --scope POLICY_ID | --from-fd NUM [--scope POLICY_ID]] [--broker-timeout-ms MS] [--max-ttl-secs SECS] [--require-hw-provider] [--now-unix TS] [--clear-env | --strict-clear-env] [--mask-output] [--evidence-out PATH] [--json] -- COMMAND [ARG...]";
 
 struct SecretStore {
     entries: BTreeMap<String, Vec<u8>>,
 }
 
 impl SecretStore {
+    fn from_entries(entries: BTreeMap<String, Vec<u8>>) -> Self {
+        Self { entries }
+    }
+
     fn parse(raw: &[u8]) -> Result<Self> {
-        let text = std::str::from_utf8(raw)
-            .map_err(|_| error("env-run secret source must be valid UTF-8"))?;
-        let trimmed = text.trim();
-        let mut entries = BTreeMap::new();
-        if trimmed.is_empty() {
-            return Err(error("env-run secret source is empty"));
-        }
-        if trimmed.starts_with('{') {
-            let map: BTreeMap<String, String> = serde_json::from_str(trimmed)
-                .map_err(|e| error(format!("env-run JSON parse failed: {e}")))?;
-            if map.is_empty() {
-                return Err(error("env-run JSON object contains no secrets"));
-            }
-            for (k, v) in map {
-                validate_env_key(&k)?;
-                entries.insert(k, v.into_bytes());
-            }
-            return Ok(Self { entries });
-        }
-        for (idx, line) in text.lines().enumerate() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let line = line.strip_prefix("export ").unwrap_or(line).trim();
-            let Some((k, v)) = line.split_once('=') else {
-                return Err(error(format!(
-                    "env-run invalid KEY=VALUE entry at line {}",
-                    idx + 1
-                )));
-            };
-            let key = k.trim();
-            validate_env_key(key)?;
-            let val = unquote(v.trim());
-            entries.insert(key.to_string(), val.into_bytes());
-        }
-        if entries.is_empty() {
-            return Err(error("env-run secret source produced zero variables"));
-        }
-        Ok(Self { entries })
+        Ok(Self {
+            entries: parse_plain_secrets(raw)?,
+        })
     }
 
     fn secret_byte_slices(&self) -> Vec<&[u8]> {
@@ -82,35 +56,7 @@ impl SecretStore {
 
 impl Drop for SecretStore {
     fn drop(&mut self) {
-        for buf in self.entries.values_mut() {
-            buf.fill(0);
-            std::hint::black_box(&buf);
-        }
-        self.entries.clear();
-    }
-}
-
-fn validate_env_key(key: &str) -> Result<()> {
-    if key.is_empty()
-        || key.len() > 128
-        || !key
-            .bytes()
-            .enumerate()
-            .all(|(i, b)| b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit()))
-    {
-        return Err(error(format!("env-run invalid environment key: {key}")));
-    }
-    Ok(())
-}
-
-fn unquote(raw: &str) -> String {
-    if raw.len() >= 2
-        && ((raw.starts_with('"') && raw.ends_with('"'))
-            || (raw.starts_with('\'') && raw.ends_with('\'')))
-    {
-        raw[1..raw.len() - 1].to_string()
-    } else {
-        raw.to_string()
+        wipe_byte_map(&mut self.entries);
     }
 }
 
@@ -119,6 +65,14 @@ pub struct EnvRunEvidence {
     pub schema_version: u32,
     pub tool: &'static str,
     pub mode: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_kind: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub broker_scope: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub broker_provider_tier: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub broker_ttl_secs: Option<u64>,
     pub injected_key_count: usize,
     pub injected_keys: Vec<String>,
     pub source_unlinked: bool,
@@ -230,36 +184,61 @@ fn read_bounded(path: &Path) -> Result<Vec<u8>> {
     }
     let file = fs::File::open(path)?;
     let mut buf = Vec::new();
-    file.take(MAX_ENV_SOURCE_BYTES as u64 + 1)
+    file.take(MAX_BROKER_PAYLOAD_BYTES as u64 + 1)
         .read_to_end(&mut buf)?;
-    if buf.len() > MAX_ENV_SOURCE_BYTES {
-        buf.fill(0);
+    if buf.len() > MAX_BROKER_PAYLOAD_BYTES {
+        wipe_bytes(&mut buf);
         return Err(error("env-run secret source exceeds 256 KiB limit"));
     }
     Ok(buf)
 }
 
-pub fn run(args: &[OsString]) -> Result<u8> {
-    if args.is_empty() || args.first().is_some_and(|a| crate::isolation::is_help(a)) {
-        println!("{ENV_RUN_USAGE}");
-        return Ok(0);
-    }
+struct EnvRunArgs {
+    from_file: Option<PathBuf>,
+    from_stdin: bool,
+    from_broker_cmd: Option<PathBuf>,
+    broker_args: Vec<OsString>,
+    from_fd: Option<u32>,
+    scope: Option<String>,
+    broker_timeout_ms: u64,
+    max_ttl_secs: u64,
+    require_hw_provider: bool,
+    now_unix: Option<u64>,
+    unlink_source: bool,
+    clear_env: bool,
+    strict_clear_env: bool,
+    mask_output: bool,
+    json_stdout: bool,
+    evidence_out: Option<PathBuf>,
+    command: Vec<OsString>,
+}
 
-    let mut from_file: Option<PathBuf> = None;
-    let mut from_stdin = false;
-    let mut unlink_source = false;
-    let mut clear_env = false;
-    let mut strict_clear_env = false;
-    let mut mask_output = false;
-    let mut json_stdout = false;
-    let mut evidence_out: Option<PathBuf> = None;
-    let mut command: Vec<OsString> = Vec::new();
+fn parse_env_run_args(args: &[OsString]) -> Result<EnvRunArgs> {
+    let mut opts = EnvRunArgs {
+        from_file: None,
+        from_stdin: false,
+        from_broker_cmd: None,
+        broker_args: Vec::new(),
+        from_fd: None,
+        scope: None,
+        broker_timeout_ms: DEFAULT_BROKER_TIMEOUT_MS,
+        max_ttl_secs: DEFAULT_MAX_TTL_SECS,
+        require_hw_provider: false,
+        now_unix: None,
+        unlink_source: false,
+        clear_env: false,
+        strict_clear_env: false,
+        mask_output: false,
+        json_stdout: false,
+        evidence_out: None,
+        command: Vec::new(),
+    };
 
     let mut idx = 0usize;
     while idx < args.len() {
         match args[idx].to_str() {
             Some("--") => {
-                command = args[idx + 1..].to_vec();
+                opts.command = args[idx + 1..].to_vec();
                 break;
             }
             Some("--from-file") => {
@@ -267,23 +246,86 @@ pub fn run(args: &[OsString]) -> Result<u8> {
                 let Some(val) = args.get(idx) else {
                     return Err(error("--from-file requires a path"));
                 };
-                from_file = Some(PathBuf::from(val));
+                opts.from_file = Some(PathBuf::from(val));
             }
-            Some("--from-stdin") => from_stdin = true,
-            Some("--unlink-source") => unlink_source = true,
-            Some("--clear-env") => clear_env = true,
+            Some("--from-stdin") => opts.from_stdin = true,
+            Some("--from-broker-cmd") => {
+                idx += 1;
+                let Some(val) = args.get(idx) else {
+                    return Err(error("--from-broker-cmd requires a path"));
+                };
+                opts.from_broker_cmd = Some(PathBuf::from(val));
+            }
+            Some("--broker-arg") => {
+                idx += 1;
+                let Some(val) = args.get(idx) else {
+                    return Err(error("--broker-arg requires a value"));
+                };
+                opts.broker_args.push(val.clone());
+            }
+            Some("--from-fd") => {
+                idx += 1;
+                let Some(val) = args.get(idx).and_then(|v| v.to_str()) else {
+                    return Err(error("--from-fd requires a file descriptor number"));
+                };
+                opts.from_fd = Some(
+                    val.parse::<u32>()
+                        .map_err(|_| error("--from-fd must be a non-negative integer"))?,
+                );
+            }
+            Some("--scope") => {
+                idx += 1;
+                let Some(val) = args.get(idx).and_then(|v| v.to_str()) else {
+                    return Err(error("--scope requires a policy scope string"));
+                };
+                validate_scope(val)?;
+                opts.scope = Some(val.to_string());
+            }
+            Some("--broker-timeout-ms") => {
+                idx += 1;
+                let Some(val) = args.get(idx).and_then(|v| v.to_str()) else {
+                    return Err(error("--broker-timeout-ms requires milliseconds"));
+                };
+                let parsed = val
+                    .parse::<u64>()
+                    .map_err(|_| error("--broker-timeout-ms must be an integer"))?;
+                opts.broker_timeout_ms = validate_broker_timeout_ms(parsed)?;
+            }
+            Some("--max-ttl-secs") => {
+                idx += 1;
+                let Some(val) = args.get(idx).and_then(|v| v.to_str()) else {
+                    return Err(error("--max-ttl-secs requires seconds"));
+                };
+                let parsed = val
+                    .parse::<u64>()
+                    .map_err(|_| error("--max-ttl-secs must be an integer"))?;
+                opts.max_ttl_secs = validate_max_ttl_secs(parsed)?;
+            }
+            Some("--require-hw-provider") => opts.require_hw_provider = true,
+            Some("--now-unix") => {
+                idx += 1;
+                let Some(val) = args.get(idx).and_then(|v| v.to_str()) else {
+                    return Err(error("--now-unix requires a unix timestamp"));
+                };
+                opts.now_unix = Some(
+                    val.parse::<u64>()
+                        .map_err(|_| error("--now-unix must be a non-negative integer"))?,
+                );
+            }
+            Some("--unlink-source") => opts.unlink_source = true,
+            Some("--clear-env") => opts.clear_env = true,
             Some("--strict-clear-env") => {
-                clear_env = true;
-                strict_clear_env = true;
+                opts.clear_env = true;
+                opts.strict_clear_env = true;
             }
-            Some("--mask-output") => mask_output = true,
-            Some("--json") => json_stdout = true,
+            Some("--mask-output") => opts.mask_output = true,
+            Some("--json") => opts.json_stdout = true,
             Some("--evidence-out") => {
                 idx += 1;
                 let Some(val) = args.get(idx) else {
                     return Err(error("--evidence-out requires a path"));
                 };
-                evidence_out = Some(PathBuf::from(val));
+                opts.evidence_out = Some(PathBuf::from(val));
             }
             _ => {
                 return Err(error(format!(
@@ -295,39 +337,110 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         idx += 1;
     }
 
-    if command.is_empty() {
+    if opts.command.is_empty() {
         return Err(error("env-run requires COMMAND after --"));
     }
-    if from_file.is_some() == from_stdin {
+    let source_count = usize::from(opts.from_file.is_some())
+        + usize::from(opts.from_stdin)
+        + usize::from(opts.from_broker_cmd.is_some())
+        + usize::from(opts.from_fd.is_some());
+    if source_count != 1 {
         return Err(error(
-            "env-run requires exactly one of --from-file or --from-stdin",
+            "env-run requires exactly one of --from-file, --from-stdin, --from-broker-cmd, or --from-fd",
         ));
     }
-    if unlink_source && from_file.is_none() {
+    if opts.unlink_source && opts.from_file.is_none() {
         return Err(error("--unlink-source requires --from-file"));
     }
+    if !opts.broker_args.is_empty() && opts.from_broker_cmd.is_none() {
+        return Err(error("--broker-arg requires --from-broker-cmd"));
+    }
+    if opts.from_broker_cmd.is_some() && opts.scope.is_none() {
+        return Err(error("--from-broker-cmd requires --scope POLICY_ID"));
+    }
+    if opts.scope.is_some() && opts.from_broker_cmd.is_none() && opts.from_fd.is_none() {
+        return Err(error("--scope requires --from-broker-cmd or --from-fd"));
+    }
+    if opts.require_hw_provider && opts.from_broker_cmd.is_none() && opts.from_fd.is_none() {
+        return Err(error(
+            "--require-hw-provider requires --from-broker-cmd or --from-fd",
+        ));
+    }
 
+    Ok(opts)
+}
+
+pub fn run(args: &[OsString]) -> Result<u8> {
+    if args.is_empty() || args.first().is_some_and(|a| crate::isolation::is_help(a)) {
+        println!("{ENV_RUN_USAGE}");
+        return Ok(0);
+    }
+
+    let opts = parse_env_run_args(args)?;
     let started = Instant::now();
-    let mut raw = if let Some(path) = &from_file {
-        read_bounded(path)?
-    } else {
-        let mut buf = Vec::new();
+
+    let source_kind: &'static str;
+    let mut broker_scope: Option<String> = None;
+    let mut broker_provider_tier: Option<String> = None;
+    let mut broker_ttl_secs: Option<u64> = None;
+
+    let store = if let Some(path) = &opts.from_file {
+        source_kind = "file";
+        let mut raw = read_bounded(path)?;
+        let parsed = SecretStore::parse(&raw);
+        wipe_bytes(&mut raw);
+        parsed?
+    } else if opts.from_stdin {
+        source_kind = "stdin";
+        let mut raw = Vec::new();
         io::stdin()
-            .take(MAX_ENV_SOURCE_BYTES as u64 + 1)
-            .read_to_end(&mut buf)?;
-        if buf.len() > MAX_ENV_SOURCE_BYTES {
-            buf.fill(0);
+            .take(MAX_BROKER_PAYLOAD_BYTES as u64 + 1)
+            .read_to_end(&mut raw)?;
+        if raw.len() > MAX_BROKER_PAYLOAD_BYTES {
+            wipe_bytes(&mut raw);
             return Err(error("env-run stdin secret source exceeds 256 KiB limit"));
         }
-        buf
+        let parsed = SecretStore::parse(&raw);
+        wipe_bytes(&mut raw);
+        parsed?
+    } else if let Some(broker_cmd) = &opts.from_broker_cmd {
+        source_kind = "broker_cmd";
+        let scope = opts.scope.as_deref().unwrap_or_default();
+        let mut lease = fetch_from_broker_cmd(
+            broker_cmd,
+            &opts.broker_args,
+            scope,
+            opts.max_ttl_secs,
+            opts.broker_timeout_ms,
+            opts.now_unix,
+            opts.require_hw_provider,
+        )?;
+        broker_scope = Some(lease.scope.clone());
+        broker_provider_tier = Some(lease.provider_tier.as_str().to_string());
+        broker_ttl_secs = Some(lease.ttl_secs);
+        SecretStore::from_entries(lease.take_secrets())
+    } else {
+        source_kind = "fd";
+        let fd_num = opts.from_fd.expect("validated single source");
+        let mut loaded = read_from_inherited_fd(
+            fd_num,
+            opts.scope.as_deref(),
+            opts.max_ttl_secs,
+            opts.now_unix,
+            opts.require_hw_provider,
+        )?;
+        broker_scope = loaded.broker_scope.clone();
+        broker_provider_tier = loaded
+            .broker_provider_tier
+            .map(|tier| tier.as_str().to_string());
+        broker_ttl_secs = loaded.broker_ttl_secs;
+        SecretStore::from_entries(loaded.take_entries())
     };
 
-    let store = SecretStore::parse(&raw)?;
-    raw.fill(0);
-    std::hint::black_box(&raw);
-
     let mut source_unlinked = false;
-    if unlink_source && let Some(path) = &from_file {
+    if opts.unlink_source
+        && let Some(path) = &opts.from_file
+    {
         fs::remove_file(path)?;
         source_unlinked = !path.exists();
         if !source_unlinked {
@@ -335,13 +448,13 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         }
     }
 
-    let plaintext_dotenv_on_disk = from_file.as_ref().is_some_and(|p| p.exists());
+    let plaintext_dotenv_on_disk = opts.from_file.as_ref().is_some_and(|p| p.exists());
 
-    let mut cmd = Command::new(&command[0]);
-    cmd.args(&command[1..]);
-    if clear_env {
+    let mut cmd = Command::new(&opts.command[0]);
+    cmd.args(&opts.command[1..]);
+    if opts.clear_env {
         cmd.env_clear();
-        if !strict_clear_env {
+        if !opts.strict_clear_env {
             for keep in ["PATH", "HOME", "LANG", "TMPDIR"] {
                 if let Some(v) = std::env::var_os(keep) {
                     cmd.env(keep, v);
@@ -355,13 +468,14 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         }
     }
 
-    if from_stdin {
+    if opts.from_stdin {
         cmd.stdin(Stdio::null());
     } else {
         cmd.stdin(Stdio::inherit());
     }
 
-    let (exit_code, stdout_before, stdout_after, stderr_before, stderr_after) = if mask_output {
+    let (exit_code, stdout_before, stdout_after, stderr_before, stderr_after) = if opts.mask_output
+    {
         let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
         let child_stdout = child.stdout.take();
         let child_stderr = child.stderr.take();
@@ -371,7 +485,7 @@ pub fn run(args: &[OsString]) -> Result<u8> {
                 let Some(reader) = child_stdout else {
                     return (0, 0);
                 };
-                if json_stdout {
+                if opts.json_stdout {
                     stream_mask_pipe(reader, io::stderr(), &secret_slices)
                 } else {
                     stream_mask_pipe(reader, io::stdout(), &secret_slices)
@@ -391,7 +505,7 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         let status = status?;
         let code = status.code().unwrap_or(1).clamp(0, 255) as u8;
         (code, Some(out_b), Some(out_a), Some(err_b), Some(err_a))
-    } else if json_stdout {
+    } else if opts.json_stdout {
         let out = cmd
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -411,13 +525,17 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         schema_version: 1,
         tool: "veil-tell",
         mode: "env-run",
+        source_kind: Some(source_kind),
+        broker_scope,
+        broker_provider_tier,
+        broker_ttl_secs,
         injected_key_count: store.entries.len(),
         injected_keys: store.entries.keys().cloned().collect(),
         source_unlinked,
         plaintext_dotenv_on_disk,
-        clear_env,
-        strict_clear_env,
-        mask_output,
+        clear_env: opts.clear_env,
+        strict_clear_env: opts.strict_clear_env,
+        mask_output: opts.mask_output,
         stdout_leaked_bytes_before_mask: stdout_before,
         stdout_leaked_bytes_after_mask: stdout_after,
         stderr_leaked_bytes_before_mask: stderr_before,
@@ -427,7 +545,7 @@ pub fn run(args: &[OsString]) -> Result<u8> {
     };
 
     let json = serde_json::to_string_pretty(&evidence)?;
-    if let Some(out_path) = evidence_out {
+    if let Some(out_path) = opts.evidence_out {
         if let Some(parent) = out_path.parent()
             && !parent.as_os_str().is_empty()
         {
@@ -435,7 +553,7 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         }
         fs::write(&out_path, format!("{json}\n"))?;
     }
-    if json_stdout {
+    if opts.json_stdout {
         println!("{json}");
     }
     Ok(exit_code)
@@ -444,6 +562,8 @@ pub fn run(args: &[OsString]) -> Result<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn parses_dotenv_and_json_and_masks_leaks() {
@@ -460,10 +580,9 @@ mod tests {
 
     #[test]
     fn env_run_unlinks_source_before_child_and_redacts_stdout() {
-        let dir = std::env::temp_dir().join(format!("veil-tell-env-run-{}", std::process::id()));
-        let _ = fs::create_dir_all(&dir);
-        let secret_file = dir.join("transient.env");
-        let evidence_file = dir.join("evidence.json");
+        let dir = tempfile::tempdir().unwrap();
+        let secret_file = dir.path().join("transient.env");
+        let evidence_file = dir.path().join("evidence.json");
         let secret_val = "ghp_ZeroDotEnvInjectedSecret987654321";
         fs::write(&secret_file, format!("SYNTH_SECRET={secret_val}\n")).unwrap();
 
@@ -490,11 +609,60 @@ mod tests {
         assert!(!secret_file.exists(), "transient env file must be unlinked");
         let ev: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&evidence_file).unwrap()).unwrap();
+        assert_eq!(ev["source_kind"], "file");
         assert_eq!(ev["source_unlinked"], true);
         assert_eq!(ev["plaintext_dotenv_on_disk"], false);
         assert_eq!(ev["injected_key_count"], 1);
         assert_eq!(ev["stdout_leaked_bytes_before_mask"], secret_val.len());
         assert_eq!(ev["stdout_leaked_bytes_after_mask"], 0);
-        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn env_run_broker_cmd_injects_and_masks_with_zero_disk_dotenv() {
+        let dir = tempfile::tempdir().unwrap();
+        let broker = dir.path().join("mock-broker.sh");
+        let evidence_file = dir.path().join("broker-evidence.json");
+        let secret_val = "veil_broker_ephemeral_token_778899";
+
+        fs::write(
+            &broker,
+            format!(
+                "#!/bin/sh\nread _req\nprintf '{{\"schema\":\"veil-secret-broker-res-v1\",\"scope\":\"ci/deploy\",\"issued_at_unix\":1700000000,\"expires_at_unix\":1700000120,\"ttl_secs\":120,\"provider_tier\":\"hw_keychain\",\"secrets\":{{\"BROKER_SECRET\":\"{secret_val}\"}}}}\\n'\n"
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&broker, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let args: Vec<OsString> = vec![
+            "--from-broker-cmd".into(),
+            broker.as_os_str().to_os_string(),
+            "--scope".into(),
+            "ci/deploy".into(),
+            "--require-hw-provider".into(),
+            "--now-unix".into(),
+            "1700000010".into(),
+            "--clear-env".into(),
+            "--mask-output".into(),
+            "--evidence-out".into(),
+            evidence_file.as_os_str().to_os_string(),
+            "--".into(),
+            "/bin/sh".into(),
+            "-c".into(),
+            "printf '%s' \"$BROKER_SECRET\"".into(),
+        ];
+
+        let code = run(&args).expect("env-run --from-broker-cmd should succeed");
+        assert_eq!(code, 0);
+        let ev: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&evidence_file).unwrap()).unwrap();
+        assert_eq!(ev["source_kind"], "broker_cmd");
+        assert_eq!(ev["broker_scope"], "ci/deploy");
+        assert_eq!(ev["broker_provider_tier"], "hw_keychain");
+        assert_eq!(ev["broker_ttl_secs"], 120);
+        assert_eq!(ev["plaintext_dotenv_on_disk"], false);
+        assert_eq!(ev["injected_key_count"], 1);
+        assert_eq!(ev["stdout_leaked_bytes_before_mask"], secret_val.len());
+        assert_eq!(ev["stdout_leaked_bytes_after_mask"], 0);
     }
 }

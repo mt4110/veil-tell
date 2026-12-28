@@ -7,7 +7,8 @@ Usage:
   veil-tell restrict --backend proxy|isolated|sandlock [--strict-coverage] [--dns-sensor off|auto|required] --policy FILE [--fail-on-unknown] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]
   veil-tell sandlock run|bench-lv10|probe-abi [OPTIONS...] -- COMMAND [ARG...]
   veil-tell seatbelt render-profile|bench-lv11 [OPTIONS...]
-  veil-tell env-run [--from-file PATH [--unlink-source] | --from-stdin] [--clear-env | --strict-clear-env] [--mask-output] [--evidence-out PATH] [--json] -- COMMAND [ARG...]
+  veil-tell env-run [--from-file PATH [--unlink-source] | --from-stdin | --from-broker-cmd PATH [--broker-arg ARG]... --scope POLICY_ID | --from-fd NUM [--scope POLICY_ID]] [--broker-timeout-ms MS] [--max-ttl-secs SECS] [--require-hw-provider] [--now-unix TS] [--clear-env | --strict-clear-env] [--mask-output] [--evidence-out PATH] [--json] -- COMMAND [ARG...]
+  veil-tell policy-bundle verify --bundle PATH --envelope PATH --public-key PATH [--public-key PATH ...] [--min-epoch N] [--presign-bin BIN] [--now-unix TS] [--json]
   veil-tell verify --source DIR --policy FILE --without HOST:443 --report FILE [--timeout-seconds N] -- COMMAND [ARG...]\n\
   veil-tell ci [--baseline FILE] [--dns-sensor off|auto|required] [--report FILE] [--attribute-npm | --no-attribute] -- COMMAND [ARG...]\n\
   veil-tell migrate-baseline npm|pnpm|yarn|bun|cargo FILE\n\
