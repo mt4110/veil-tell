@@ -128,3 +128,15 @@ if "$INSTALL_SCRIPT" --version v0.7.0 --install-dir "$TMP_ROOT/inst-bad-os" --lo
   echo "FAIL 6/6: expected unsupported OS failure" >&2; exit 1
 fi
 echo "PASS 6/6: unsupported OS rejected"
+
+# 7. Valid release with commit suffix in --version output
+make_release_dir "$TMP_ROOT/rel-commit" "0.7.0" "0.7.0 (commit abc1234)" "$GOOD_ID"
+"$INSTALL_SCRIPT" --version v0.7.0 --install-dir "$TMP_ROOT/inst-commit" --local-dir "$TMP_ROOT/rel-commit"
+echo "PASS 7/8: valid release with commit suffix accepted"
+
+# 8. Prefix-matching wrong version with commit suffix rejected
+make_release_dir "$TMP_ROOT/rel-badver-suffix" "0.7.0" "0.7.00 (commit abc1234)" "$GOOD_ID"
+if "$INSTALL_SCRIPT" --version v0.7.0 --install-dir "$TMP_ROOT/inst-badver-suffix" --local-dir "$TMP_ROOT/rel-badver-suffix" >/dev/null 2>&1; then
+  echo "FAIL 8/8: expected prefix-matching wrong version failure" >&2; exit 1
+fi
+echo "PASS 8/8: prefix-matching wrong version rejected"

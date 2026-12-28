@@ -37,6 +37,20 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify tag matches Cargo.toml
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "veil-tell") | .version')
+          expected_tag="v${version}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF_NAME}" != "${expected_tag}" ]]; then
+            printf 'Tag %s does not match Cargo.toml version %s (expected %s)\n' \
+              "${GITHUB_REF_NAME}" "${version}" "${expected_tag}" >&2
+            exit 1
+          fi
+          printf 'version=%s\n' "${version}" >> "${GITHUB_OUTPUT}"
+
       - name: Build with the repository toolchain
         env:
           BUILD_TARGET: ${{ matrix.target }}
@@ -44,6 +58,19 @@ jobs:
           rustc --version
           test "$(rustc -vV | sed -n 's/^host: //p')" = "$BUILD_TARGET"
           cargo build --release --locked --bin veil-tell
+
+      - name: Verify release binary version
+        env:
+          EXPECTED_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          out=$(./target/release/veil-tell --version)
+          printf '%s\n' "${out}"
+          if [[ "${out}" != *"${EXPECTED_VERSION}"* ]]; then
+            printf 'Binary --version output %q does not contain expected version %q\n' \
+              "${out}" "${EXPECTED_VERSION}" >&2
+            exit 1
+          fi
 
       - name: Package and checksum
         id: package

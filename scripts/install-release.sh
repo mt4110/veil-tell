@@ -104,7 +104,7 @@ tar -xzf "$ARCHIVE"
 install -m 755 "veil-tell-${PLAIN_VERSION}-${PLATFORM}/veil-tell" bin/veil-tell
 
 BIN_VER=$(bin/veil-tell --version 2>/dev/null || true)
-if [[ "$BIN_VER" != "veil-tell ${PLAIN_VERSION}" && "$BIN_VER" != "${PLAIN_VERSION}" ]]; then
+if [[ "$BIN_VER" != "veil-tell ${PLAIN_VERSION}" && "$BIN_VER" != "${PLAIN_VERSION}" && "$BIN_VER" != "veil-tell ${PLAIN_VERSION} ("* ]]; then
   echo "Binary version mismatch: expected '${PLAIN_VERSION}', got '${BIN_VER}'" >&2
   exit 1
 fi
