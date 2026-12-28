@@ -115,7 +115,15 @@ fn fuzz_policy_read_and_hostname_parsers() {
         );
     }
 
-    let valid_policy = b"version = 1\n[[allow]]\nhost = \"registry.npmjs.org\"\n";
+    let valid_policy = b"version = 1\nprofile = \"fuzz\"\n[[rule]]\naction = \"allow\"\nhost = \"api.github.com\"\nport = 443\n";
+    {
+        let mut tmp = NamedTempFile::new().expect("temp file");
+        tmp.write_all(valid_policy).expect("write valid policy");
+        assert!(
+            Policy::read(tmp.path()).is_ok(),
+            "baseline valid policy must parse before mutation"
+        );
+    }
     for i in 0..iters {
         let mutated = rng.mutate_bytes(valid_policy, 1024);
         if i % 5 == 0 {
@@ -134,6 +142,14 @@ fn fuzz_os_defense_policy_bundle_and_broker_response() {
     let iters = fuzz_iters();
     let mut rng = Xorshift64Star::new(FUZZ_SEED ^ 0xA1B2_C3D4);
 
+    let valid_bundle = br#"{"schema":"veil-os-defense-policy-v1","schema_version":1,"bundle_id":"bundle-1","monotonic_epoch":1,"target_os":"any","enforce":true,"deny_rules":[],"tell_egress_allow":[{"host":"api.github.com","port":443}],"lsm_hooks":[]}"#;
+    assert!(
+        OsDefensePolicyBundle::parse_bytes(valid_bundle)
+            .and_then(|b| b.parse_and_compile())
+            .is_ok(),
+        "baseline valid policy bundle must compile before mutation"
+    );
+
     let deep_json = format!("{}{}", "{".repeat(128), "}".repeat(128));
     let oversized = vec![b' '; 65 * 1024];
     let curated_bad_bundles: Vec<&[u8]> = vec![
@@ -143,17 +159,47 @@ fn fuzz_os_defense_policy_bundle_and_broker_response() {
         b"{}",
         deep_json.as_bytes(),
         &oversized,
-        br#"{"schema":"wrong","schema_version":1,"bundle_id":"b1","monotonic_epoch":1,"target_os":"any"}"#,
-        br#"{"schema":"veil-os-defense-policy-v1","schema_version":99,"bundle_id":"b1","monotonic_epoch":1,"target_os":"any"}"#,
-        br#"{"schema":"veil-os-defense-policy-v1","schema_version":1,"bundle_id":"b1","monotonic_epoch":0,"target_os":"any"}"#,
-        br#"{"schema":"veil-os-defense-policy-v1","schema_version":1,"bundle_id":"../escape","monotonic_epoch":1,"target_os":"any"}"#,
-        br#"{"schema":"veil-os-defense-policy-v1","schema_version":1,"bundle_id":"b1","monotonic_epoch":1,"target_os":"plan9"}"#,
+        br#"{"schema":"wrong","schema_version":1,"bundle_id":"b1","monotonic_epoch":1,"target_os":"any","enforce":true}"#,
+        br#"{"schema":"veil-os-defense-policy-v1","schema_version":99,"bundle_id":"b1","monotonic_epoch":1,"target_os":"any","enforce":true}"#,
+        br#"{"schema":"veil-os-defense-policy-v1","schema_version":1,"bundle_id":"b1","monotonic_epoch":0,"target_os":"any","enforce":true}"#,
+        br#"{"schema":"veil-os-defense-policy-v1","schema_version":1,"bundle_id":"../escape","monotonic_epoch":1,"target_os":"any","enforce":true}"#,
+        br#"{"schema":"veil-os-defense-policy-v1","schema_version":1,"bundle_id":"b1","monotonic_epoch":1,"target_os":"plan9","enforce":true}"#,
     ];
     for raw in &curated_bad_bundles {
         let compiled = OsDefensePolicyBundle::parse_bytes(raw).and_then(|b| b.parse_and_compile());
         assert!(compiled.is_err(), "malformed policy bundle accepted");
     }
 
+    let now_unix = 1_700_000_050;
+    let valid_broker_str = r#"{"schema":"veil-secret-broker-res-v1","scope":"ci/deploy","issued_at_unix":1700000000,"expires_at_unix":1700000120,"ttl_secs":120,"provider_tier":"sw_ephemeral","secrets":{"API_TOKEN":"secret"}}"#;
+    assert!(
+        parse_and_validate_broker_response(
+            valid_broker_str.as_bytes(),
+            "ci/deploy",
+            300,
+            now_unix,
+            false
+        )
+        .is_ok(),
+        "baseline valid broker response must validate before mutation"
+    );
+    assert!(
+        parse_and_validate_broker_response(
+            valid_broker_str.as_bytes(),
+            "ci/deploy",
+            300,
+            now_unix,
+            true
+        )
+        .is_err(),
+        "sw_ephemeral must fail when require_hw_provider is true"
+    );
+
+    let bad_schema = valid_broker_str.replace("veil-secret-broker-res-v1", "wrong-schema");
+    let bad_expired = valid_broker_str.replace("1700000120", "1699999999");
+    let bad_scope = valid_broker_str.replace("ci/deploy", "other/scope");
+    let bad_env_key = valid_broker_str.replace("API_TOKEN", "BAD=KEY");
+    let bad_ttl = valid_broker_str.replace("\"ttl_secs\":120", "\"ttl_secs\":999999");
     let curated_bad_broker: Vec<&[u8]> = vec![
         b"",
         b"\0",
@@ -161,29 +207,26 @@ fn fuzz_os_defense_policy_bundle_and_broker_response() {
         b"{}",
         deep_json.as_bytes(),
         &oversized,
-        br#"{"schema":"wrong","scope":"ci/deploy","lease_id":"l1","issued_at_unix":1000,"expires_at_unix":1100,"provider_tier":"sw_local","secrets":{"OK":"val"}}"#,
-        br#"{"schema":"veil-secret-broker-res-v1","scope":"ci/deploy","lease_id":"l1","issued_at_unix":1000,"expires_at_unix":900,"provider_tier":"sw_local","secrets":{"OK":"val"}}"#,
-        br#"{"schema":"veil-secret-broker-res-v1","scope":"other/scope","lease_id":"l1","issued_at_unix":1000,"expires_at_unix":1100,"provider_tier":"sw_local","secrets":{"OK":"val"}}"#,
-        br#"{"schema":"veil-secret-broker-res-v1","scope":"ci/deploy","lease_id":"l1","issued_at_unix":1000,"expires_at_unix":1100,"provider_tier":"sw_local","secrets":{"BAD=KEY":"val"}}"#,
-        br#"{"schema":"veil-secret-broker-res-v1","scope":"ci/deploy","lease_id":"l1","issued_at_unix":1000,"expires_at_unix":9999999999999,"provider_tier":"sw_local","secrets":{"OK":"val"}}"#,
+        bad_schema.as_bytes(),
+        bad_expired.as_bytes(),
+        bad_scope.as_bytes(),
+        bad_env_key.as_bytes(),
+        bad_ttl.as_bytes(),
     ];
     for raw in &curated_bad_broker {
         assert!(
-            parse_and_validate_broker_response(raw, "ci/deploy", 300, 1050, false).is_err(),
+            parse_and_validate_broker_response(raw, "ci/deploy", 300, now_unix, false).is_err(),
             "malformed broker response accepted"
         );
     }
-
-    let valid_bundle = br#"{"schema":"veil-os-defense-policy-v1","schema_version":1,"bundle_id":"bundle-1","monotonic_epoch":1,"target_os":"any","deny_rules":[],"tell_egress_allow":[],"lsm_hooks":[]}"#;
-    let valid_broker = br#"{"schema":"veil-secret-broker-res-v1","scope":"ci/deploy","lease_id":"lease-1","issued_at_unix":1000,"expires_at_unix":1200,"provider_tier":"sw_local","secrets":{"API_TOKEN":"secret"}}"#;
 
     for i in 0..iters {
         let b_mut = rng.mutate_bytes(valid_bundle, 4096);
         if let Ok(bundle) = OsDefensePolicyBundle::parse_bytes(&b_mut) {
             let _ = bundle.parse_and_compile();
         }
-        let br_mut = rng.mutate_bytes(valid_broker, 4096);
-        let _ = parse_and_validate_broker_response(&br_mut, "ci/deploy", 300, 1050, i % 2 == 0);
+        let br_mut = rng.mutate_bytes(valid_broker_str.as_bytes(), 4096);
+        let _ = parse_and_validate_broker_response(&br_mut, "ci/deploy", 300, now_unix, i % 2 == 0);
     }
 }
 
