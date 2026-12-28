@@ -237,11 +237,19 @@ pub async fn prepare(
                     }
                 }
             }
-            if let Some(cache) = config
-                .pnpm_runtime
-                .and_then(|runtime| runtime.corepack_cache.as_deref())
-            {
-                allow_ro.push(cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf()));
+            if let Some(runtime) = config.pnpm_runtime {
+                if let Some(cache) = runtime.corepack_cache.as_deref() {
+                    allow_ro.push(cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf()));
+                }
+                for support in runtime.support_files() {
+                    let canon = support.canonicalize().unwrap_or(support);
+                    if canon != Path::new("/")
+                        && real_home.as_deref() != Some(canon.as_path())
+                        && !allow_ro.contains(&canon)
+                    {
+                        allow_ro.push(canon);
+                    }
+                }
             }
             // Allow resolved executable, pnpm launcher, and Node runtime prefixes (e.g.,
             // hostedtoolcache/node/.../bin or ~/.nvm/versions/node/...) independently of

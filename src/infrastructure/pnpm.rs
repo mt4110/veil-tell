@@ -29,7 +29,6 @@ fn setup_error(reason: impl Into<String>, next: &'static str) -> StoreError {
 }
 
 pub struct Runtime {
-    #[cfg(target_os = "linux")]
     pub program: PathBuf,
     pub corepack: bool,
     pub corepack_cache: Option<PathBuf>,
@@ -50,7 +49,6 @@ impl Runtime {
             || (program.ends_with("dist/pnpm.js")
                 && program.with_file_name("lib").join("corepack.cjs").is_file());
         Ok(Self {
-            #[cfg(target_os = "linux")]
             program,
             corepack,
             corepack_cache: corepack.then(|| corepack_cache(cwd)).flatten(),
@@ -66,7 +64,6 @@ impl Runtime {
             .collect()
     }
 
-    #[cfg(target_os = "linux")]
     pub fn support_files(&self) -> Vec<PathBuf> {
         let Some(directory) = self.program.parent() else {
             return Vec::new();
