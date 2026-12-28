@@ -119,17 +119,12 @@ pub async fn prepare(
             let home_canon = home_path
                 .canonicalize()
                 .unwrap_or_else(|_| home_path.to_path_buf());
-            let mut allow_rw = vec![home_canon];
-            if let Ok(cwd) = std::env::current_dir() {
-                allow_rw.push(cwd.canonicalize().unwrap_or(cwd));
-            }
-            if let Ok(tmp) = std::env::temp_dir().canonicalize() {
-                allow_rw.push(tmp);
-            }
-            let private_tmp = PathBuf::from("/private/tmp");
-            if private_tmp.is_dir() && !allow_rw.contains(&private_tmp) {
-                allow_rw.push(private_tmp);
-            }
+            let private_tmp = home_canon.join("tmp");
+            let mut tmp_builder = std::fs::DirBuilder::new();
+            tmp_builder.recursive(true).mode(0o700);
+            tmp_builder.create(&private_tmp)?;
+            let cwd_canon = cwd.canonicalize().unwrap_or_else(|_| cwd.to_path_buf());
+            let mut allow_rw = vec![home_canon.clone(), cwd_canon.clone()];
             if let Some(cache) = config.cache {
                 let cache_canon = cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf());
                 if !allow_rw.contains(&cache_canon) {
@@ -141,7 +136,8 @@ pub async fn prepare(
                 .map(PathBuf::from)
                 .and_then(|h| h.canonicalize().ok());
             // Allow read-only access to explicit absolute paths passed on the command line (e.g.
-            // `--cafile=/path/to/ca.pem`) or in passthrough TLS/cache env vars, excluding `$HOME`.
+            // `--cafile=/path/to/ca.pem`) or in passthrough TLS/cache env vars, excluding `$HOME`
+            // and never escalating a file argument to its entire parent directory.
             for arg in command.iter().skip(1) {
                 if let Some(s) = arg.to_str() {
                     let candidate = s.split_once('=').map_or(s, |(_, rhs)| rhs);
@@ -149,26 +145,18 @@ pub async fn prepare(
                     if p.is_absolute()
                         && p.exists()
                         && let Ok(canon) = p.canonicalize()
+                        && canon != Path::new("/")
+                        && real_home.as_deref() != Some(canon.as_path())
+                        && !allow_ro.contains(&canon)
                     {
-                        let target = if canon.is_file() {
-                            canon.parent().map(Path::to_path_buf).unwrap_or(canon)
-                        } else {
-                            canon
-                        };
-                        if target != Path::new("/")
-                            && real_home.as_deref() != Some(target.as_path())
-                            && !allow_ro.contains(&target)
-                        {
-                            allow_ro.push(target);
-                        }
+                        allow_ro.push(canon);
                     }
                 }
             }
             for (k, v) in config.passthrough_env {
                 if matches!(
                     k.as_str(),
-                    "TMPDIR"
-                        | "XDG_CACHE_HOME"
+                    "XDG_CACHE_HOME"
                         | "NPM_CONFIG_CACHE"
                         | "CARGO_HOME"
                         | "RUSTUP_HOME"
@@ -179,25 +167,18 @@ pub async fn prepare(
                     if p.is_absolute()
                         && p.exists()
                         && let Ok(canon) = p.canonicalize()
+                        && canon != Path::new("/")
+                        && real_home.as_deref() != Some(canon.as_path())
                     {
-                        let target = if canon.is_file() {
-                            canon.parent().map(Path::to_path_buf).unwrap_or(canon)
-                        } else {
-                            canon
-                        };
-                        if target != Path::new("/")
-                            && real_home.as_deref() != Some(target.as_path())
-                        {
-                            if matches!(
-                                k.as_str(),
-                                "TMPDIR" | "XDG_CACHE_HOME" | "NPM_CONFIG_CACHE" | "CARGO_HOME"
-                            ) {
-                                if !allow_rw.contains(&target) {
-                                    allow_rw.push(target);
-                                }
-                            } else if !allow_ro.contains(&target) {
-                                allow_ro.push(target);
+                        if matches!(
+                            k.as_str(),
+                            "XDG_CACHE_HOME" | "NPM_CONFIG_CACHE" | "CARGO_HOME"
+                        ) {
+                            if !canon.is_file() && !allow_rw.contains(&canon) {
+                                allow_rw.push(canon);
                             }
+                        } else if !allow_ro.contains(&canon) {
+                            allow_ro.push(canon);
                         }
                     }
                 }
@@ -256,11 +237,28 @@ pub async fn prepare(
                     }
                 }
             }
-            if let Some(cache) = config
-                .pnpm_runtime
-                .and_then(|runtime| runtime.corepack_cache.as_deref())
-            {
-                allow_ro.push(cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf()));
+            if let Some(runtime) = config.pnpm_runtime {
+                if let Some(cache) = runtime.corepack_cache.as_deref() {
+                    allow_ro.push(cache.canonicalize().unwrap_or_else(|_| cache.to_path_buf()));
+                }
+                for support in runtime.support_files() {
+                    let canon = support.canonicalize().unwrap_or(support);
+                    if canon != Path::new("/")
+                        && real_home.as_deref() != Some(canon.as_path())
+                        && !allow_ro.contains(&canon)
+                    {
+                        allow_ro.push(canon);
+                    }
+                }
+                // Standalone pnpm v12+ opens a UID-scoped store operation lock under `/tmp`
+                // regardless of `TMPDIR`. Scope rw access strictly to that single subdir
+                // rather than exposing host `/private/tmp`.
+                let uid = unsafe { libc::geteuid() };
+                let pnpm_lock_dir =
+                    PathBuf::from(format!("/private/tmp/pnpm-store-operation-locks-{uid}"));
+                if !allow_rw.contains(&pnpm_lock_dir) {
+                    allow_rw.push(pnpm_lock_dir);
+                }
             }
             // Allow resolved executable, pnpm launcher, and Node runtime prefixes (e.g.,
             // hostedtoolcache/node/.../bin or ~/.nvm/versions/node/...) independently of
@@ -327,10 +325,10 @@ pub async fn prepare(
                 )
                 .map(|d| d.canonicalize().unwrap_or_else(|_| d.to_path_buf()))
                 .collect();
-            if let Ok(cwd) = std::env::current_dir() {
-                let git_hooks = cwd.join(".git/hooks");
-                if git_hooks.exists() {
-                    deny_write.push(git_hooks.canonicalize().unwrap_or(git_hooks));
+            for git_sub in [".git/hooks", ".git/config", ".git/modules"] {
+                let p = cwd_canon.join(git_sub);
+                if !deny_write.contains(&p) {
+                    deny_write.push(p);
                 }
             }
             let deny_read_write = std::env::var_os("HOME")
@@ -348,16 +346,26 @@ pub async fn prepare(
                     deny_read_write_paths: deny_read_write,
                     deny_write_paths: deny_write,
                     deny_mach_ipc: true,
+                    deny_escape_binaries: true,
                 },
             )?;
             let mut launch = Command::new("/usr/bin/sandbox-exec");
             launch.args(["-p", &profile]).args(command);
             copy_home_entries(config.extra_home_copies, home_path)?;
             restricted_env(&mut launch, home_path);
+            launch.env("TMPDIR", &private_tmp);
             launch.env("VEIL_TELL_ISOLATED", "1");
             for (k, v) in config.passthrough_env {
-                launch.env(k, v);
+                let upper = k.to_ascii_uppercase();
+                if upper != "TMPDIR"
+                    && !upper.starts_with(
+                        crate::infrastructure::seatbelt_macos::MACOS_FORBIDDEN_DYLD_ENV_PREFIX,
+                    )
+                {
+                    launch.env(k, v);
+                }
             }
+            crate::infrastructure::seatbelt_macos::sanitize_command_dyld_env(launch.as_std_mut());
             if let Some(shim_dir) = config.shim_dir {
                 launch.env("PATH", prepended_path(shim_dir));
             }

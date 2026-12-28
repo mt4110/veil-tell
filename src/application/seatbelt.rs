@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 pub const SEATBELT_USAGE: &str = "\
 Usage:
   veil-tell seatbelt render-profile --proxy-port PORT [--allow-ro PATH]... [--allow-rw PATH]... [--deny-rw PATH]... [--deny-write PATH]...
-  veil-tell seatbelt bench-lv11 --out FILE";
+  veil-tell seatbelt bench-lv11 --out FILE
+  veil-tell seatbelt bench-lv33 --out FILE";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SeatbeltProbeOutcome {
@@ -47,7 +48,11 @@ pub async fn run(args: &[OsString]) -> Result<u8> {
         }
         Some("render-profile") => run_render(&args[1..]),
         Some("bench-lv11") => run_bench_lv11(&args[1..]),
+        Some("bench-lv33") => crate::application::seatbelt_lv33::run_bench_lv33(&args[1..]),
         Some("__internal-seatbelt-worker") => run_internal_worker(&args[1..]),
+        Some("__internal-seatbelt-lv33-worker") => {
+            crate::application::seatbelt_lv33::run_lv33_internal_worker(&args[1..])
+        }
         Some(other) => Err(error(format!(
             "unknown seatbelt subcommand `{other}`\n{SEATBELT_USAGE}"
         ))),
@@ -109,6 +114,7 @@ fn run_render(args: &[OsString]) -> Result<u8> {
         deny_read_write_paths: deny_rw,
         deny_write_paths: deny_write,
         deny_mach_ipc: true,
+        deny_escape_binaries: true,
     })?;
     print!("{profile}");
     Ok(0)
@@ -354,6 +360,7 @@ fn execute_macos_bench_lv11() -> Result<Lv11SeatbeltBenchReport> {
         deny_read_write_paths: vec![ssh_dir, aws_dir, kc_dir],
         deny_write_paths: vec![hooks_dir],
         deny_mach_ipc: true,
+        deny_escape_binaries: true,
     })?;
 
     // Startup overhead sampling (11 runs of sandbox-exec noop)
