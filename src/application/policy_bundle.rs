@@ -9,7 +9,7 @@ use crate::{Result, error};
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -161,6 +161,29 @@ fn parse_verify_args(args: &[OsString]) -> Result<VerifyOptions> {
     })
 }
 
+fn write_private_snapshot(bytes: &[u8]) -> Result<(tempfile::TempDir, PathBuf)> {
+    let dir = tempfile::Builder::new()
+        .prefix("veil-tell-bundle-")
+        .tempdir()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700))?;
+    }
+    let snapshot_path = dir.path().join("bundle.json");
+    let mut opts = fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut file = opts.open(&snapshot_path)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    Ok((dir, snapshot_path))
+}
+
 fn verify_bundle(opts: &VerifyOptions) -> Result<PolicyBundleVerifyReport> {
     let bundle_bytes = read_bounded_non_symlink(&opts.bundle, "--bundle")?;
     let _envelope_bytes = read_bounded_non_symlink(&opts.envelope, "--envelope")?;
@@ -175,12 +198,14 @@ fn verify_bundle(opts: &VerifyOptions) -> Result<PolicyBundleVerifyReport> {
         )));
     }
 
+    let (_snapshot_dir, snapshot_path) = write_private_snapshot(&bundle_bytes)?;
+
     let mut cmd = Command::new(&opts.presign_bin);
     cmd.arg("verify")
         .arg("--envelope")
         .arg(&opts.envelope)
         .arg("--subject")
-        .arg(&opts.bundle);
+        .arg(&snapshot_path);
     for key in &opts.public_keys {
         cmd.arg("--public-key").arg(key);
     }
@@ -317,11 +342,16 @@ mod tests {
     fn verifies_valid_bundle_with_mock_presign_verifier() {
         let dir = tempfile::tempdir().unwrap();
         let (bundle, envelope, pubkey) = write_valid_bundle_files(dir.path(), 5);
+        let subject_capture = dir.path().join("subject-path.txt");
         let verifier = write_mock_verifier(
             dir.path(),
             "mock-presign.sh",
-            r#"printf '{"verified":true,"monotonic_epoch":5,"signer_key_id":"key-ed25519-01"}\n'"#,
+            &format!(
+                "while [ $# -gt 0 ]; do\n  if [ \"$1\" = \"--subject\" ]; then\n    printf '%s' \"$2\" > '{}'\n    shift 2\n  else\n    shift\n  fi\ndone\nprintf '{{\"verified\":true,\"monotonic_epoch\":5,\"signer_key_id\":\"key-ed25519-01\"}}\\n'",
+                subject_capture.display()
+            ),
         );
+        let original_bundle = bundle.clone();
         let opts = VerifyOptions {
             bundle,
             envelope,
@@ -332,6 +362,12 @@ mod tests {
             json: true,
         };
         let report = verify_bundle(&opts).expect("valid signed bundle should verify");
+        let verified_subject = fs::read_to_string(&subject_capture).unwrap();
+        assert_ne!(
+            Path::new(&verified_subject),
+            original_bundle.as_path(),
+            "presign verifier must verify private snapshot rather than mutable bundle path"
+        );
         assert!(report.verified);
         assert_eq!(report.bundle_id, "ci-defense-v1");
         assert_eq!(report.monotonic_epoch, 5);

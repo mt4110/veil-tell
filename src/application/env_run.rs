@@ -22,7 +22,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 const REDACTION_TAG: &str = "[REDACTED:veil-tell]";
 
@@ -370,16 +370,6 @@ fn parse_env_run_args(args: &[OsString]) -> Result<EnvRunArgs> {
     Ok(opts)
 }
 
-fn current_unix_secs(override_ts: Option<u64>) -> Result<u64> {
-    if let Some(ts) = override_ts {
-        return Ok(ts);
-    }
-    Ok(SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|_| error("system clock is before UNIX_EPOCH"))?
-        .as_secs())
-}
-
 pub fn run(args: &[OsString]) -> Result<u8> {
     if args.is_empty() || args.first().is_some_and(|a| crate::isolation::is_help(a)) {
         println!("{ENV_RUN_USAGE}");
@@ -415,7 +405,6 @@ pub fn run(args: &[OsString]) -> Result<u8> {
         parsed?
     } else if let Some(broker_cmd) = &opts.from_broker_cmd {
         source_kind = "broker_cmd";
-        let now_unix = current_unix_secs(opts.now_unix)?;
         let scope = opts.scope.as_deref().unwrap_or_default();
         let mut lease = fetch_from_broker_cmd(
             broker_cmd,
@@ -423,7 +412,7 @@ pub fn run(args: &[OsString]) -> Result<u8> {
             scope,
             opts.max_ttl_secs,
             opts.broker_timeout_ms,
-            now_unix,
+            opts.now_unix,
             opts.require_hw_provider,
         )?;
         broker_scope = Some(lease.scope.clone());
@@ -433,12 +422,11 @@ pub fn run(args: &[OsString]) -> Result<u8> {
     } else {
         source_kind = "fd";
         let fd_num = opts.from_fd.expect("validated single source");
-        let now_unix = current_unix_secs(opts.now_unix)?;
         let mut loaded = read_from_inherited_fd(
             fd_num,
             opts.scope.as_deref(),
             opts.max_ttl_secs,
-            now_unix,
+            opts.now_unix,
             opts.require_hw_provider,
         )?;
         broker_scope = loaded.broker_scope.clone();
